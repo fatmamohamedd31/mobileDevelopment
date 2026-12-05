@@ -1,31 +1,98 @@
-import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { green, ink } from '../../ui';
-
-type Props = { goBack: () => void };
-const hours = ['9a', '10a', '11a', '12p', '1p', '2p', '3p', '4p'];
-const waits = [19, 31, 38, 33, 25, 13, 9, 12];
-
-export default function QueueTrendsScreen({ goBack }: Props) {
-  const [period, setPeriod] = useState<'Today' | 'This week'>('Today');
-  return <ScrollView style={s.page} contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
-    <View style={s.top}><TouchableOpacity style={s.back} onPress={goBack}><Ionicons name="arrow-back" size={20} color={ink} /></TouchableOpacity><Text style={s.kicker}>QUEUE TRENDS</Text><TouchableOpacity style={s.back}><Ionicons name="calendar-outline" size={19} color={ink} /></TouchableOpacity></View>
-    <Text style={s.title}>Find your{ '\n' }quiet moment.</Text><Text style={s.subtitle}>Use recent queue patterns to choose a calmer time.</Text>
-    <View style={s.branch}><View style={s.branchIcon}><Ionicons name="business-outline" size={19} color={green} /></View><View style={{ flex: 1 }}><Text style={s.branchName}>NBE — Zamalek</Text><Text style={s.branchMeta}>Bank · Zamalek, Cairo</Text></View><Ionicons name="chevron-down" size={17} color="#8D9992" /></View>
-    <View style={s.toggle}>{(['Today', 'This week'] as const).map(p => <TouchableOpacity key={p} onPress={() => setPeriod(p)} style={[s.toggleItem, period === p && s.toggleSelected]}><Text style={[s.toggleText, period === p && s.toggleTextSelected]}>{p}</Text></TouchableOpacity>)}</View>
-    <View style={s.chartCard}><View style={s.chartTop}><View><Text style={s.chartTitle}>{period === 'Today' ? 'Average wait by hour' : 'Average wait by day'}</Text><Text style={s.chartSub}>{period === 'Today' ? 'Typical Tuesday · last 4 weeks' : 'This week · last 4 weeks'}</Text></View><View style={s.average}><Text style={s.averageValue}>{period === 'Today' ? '22' : '18'} min</Text><Text style={s.averageLabel}>DAILY AVG.</Text></View></View>
-      <View style={s.chartArea}><View style={s.axis}><Text style={s.axisText}>40</Text><Text style={s.axisText}>30</Text><Text style={s.axisText}>20</Text><Text style={s.axisText}>10</Text><Text style={s.axisText}>0</Text></View><View style={s.plot}>{[40, 30, 20, 10].map(n => <View key={n} style={[s.gridLine, { bottom: `${n / 40 * 100}%` }]} />)}<View style={s.bars}>{(period === 'Today' ? waits : [18, 25, 22, 16, 20, 11, 14, 8]).map((value, i) => <View key={i} style={s.barColumn}><View style={[s.bar, { height: `${value / 40 * 100}%`, backgroundColor: value <= 13 ? green : value >= 31 ? '#D7A35F' : '#9DBDAB' }]} /><Text style={s.barValue}>{value}</Text><Text style={s.hour}>{period === 'Today' ? hours[i] : ['M','T','W','T','F','S','S',''][i]}</Text></View>)}</View></View></View>
-      <View style={s.legend}><View style={[s.legendDot, { backgroundColor: green }]} /><Text style={s.legendText}>Quiet</Text><View style={[s.legendDot, { backgroundColor: '#9DBDAB' }]} /><Text style={s.legendText}>Typical</Text><View style={[s.legendDot, { backgroundColor: '#D7A35F' }]} /><Text style={s.legendText}>Busy</Text></View>
-    </View>
-    <View style={s.insight}><View style={s.insightIcon}><Ionicons name="sparkles" size={17} color="#A2773E" /></View><View style={{ flex: 1 }}><Text style={s.insightKicker}>A QUIETER WINDOW</Text><Text style={s.insightTitle}>{period === 'Today' ? 'Try after 2:30 pm' : 'Friday morning is calmest'}</Text><Text style={s.insightCopy}>Average wait is around 9 minutes, based on recent visits.</Text></View></View>
-    <Text style={s.sectionTitle}>Patterns at a glance</Text>
-    <View style={s.pattern}><View style={s.patternIcon}><Ionicons name="trending-up-outline" size={17} color="#A2773E" /></View><View style={{ flex: 1 }}><Text style={s.patternTitle}>Busiest around 11 am</Text><Text style={s.patternCopy}>Waits tend to peak mid-morning.</Text></View><Text style={s.patternValue}>38 min</Text></View>
-    <View style={s.pattern}><View style={[s.patternIcon, { backgroundColor: '#EAF3EC' }]}><Ionicons name="trending-down-outline" size={17} color={green} /></View><View style={{ flex: 1 }}><Text style={s.patternTitle}>Quieter after 2 pm</Text><Text style={s.patternCopy}>A good window for a shorter visit.</Text></View><Text style={[s.patternValue, { color: green }]}>9 min</Text></View>
-    <Text style={s.footnote}>Historical averages are illustrative and may differ from today's live queue.</Text>
-  </ScrollView>;
+import { useLiveQueueViewModel } from '../../src/viewmodels/useLiveQueueViewModel';
+type Props = { goBack: () => void; branchId: string | null; goPlan: () => void };
+const LEVEL_COLOR = { Low: green, Medium: '#D7A35F', High: '#C0563F' } as const;
+const LEVEL_TEXT = { Low: 'MOVING WELL', Medium: 'MODERATE', High: 'BUSY' } as const;
+export default function LiveQueueStatusScreen({ goBack, branchId, goPlan }: Props) {
+   // back end: polls the queue every 30 s (foreground only) and raises an alert when it gets short
+ const vm = useLiveQueueViewModel(branchId);
+ const minutesAgo = vm.updatedAt ? Math.max(0, Math.round((Date.now() - vm.updatedAt) / 60000)) : null;
+ return (
+ <ScrollView style={s.page} contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
+ <View style={s.top}>
+ <TouchableOpacity style={s.round} onPress={goBack} accessibilityLabel="Go back">
+ <Ionicons name="arrow-back" size={20} color={ink} />
+ </TouchableOpacity>
+ <Text style={s.kicker}>LIVE QUEUE</Text>
+ <TouchableOpacity style={s.round} onPress={vm.refresh} accessibilityLabel="Refresh queue">
+ <Ionicons name="refresh" size={19} color={ink} />
+ </TouchableOpacity>
+ </View>
+ {!!vm.error && <Text style={s.error}>{vm.error}</Text>}
+ {!vm.branch && !vm.error && <ActivityIndicator color={green} style={{ marginTop: 40 }} />}
+ {vm.branch && (
+ <>
+ <Text style={s.title}>{vm.branch.name}</Text>
+ <Text style={s.subtitle}>{vm.branch.address}</Text>
+ <View style={s.card}>
+ <Text style={s.caption}>CURRENT WAIT</Text>
+ <Text style={s.big}>{vm.wait} <Text style={s.unit}>min</Text></Text>
+ <View style={s.track}>
+ <View style={[s.fill, { width: `${Math.min(100, vm.wait * 2.2)}%`, backgroundColor:
+LEVEL_COLOR[vm.level as keyof typeof LEVEL_COLOR] }]} />
+ </View>
+ <View style={s.row}>
+ <View style={[s.tag, { backgroundColor: LEVEL_COLOR[vm.level as keyof typeof LEVEL_COLOR] + '22' }]}>
+ <Text style={[s.tagText, { color: LEVEL_COLOR[vm.level as keyof typeof LEVEL_COLOR] }]}>{LEVEL_TEXT[vm.level as keyof typeof LEVEL_TEXT]}</Text>
+ </View>
+ <Text style={s.meta}>
+ {minutesAgo === null ? '–' : minutesAgo === 0 ? 'Updated just now' : `Updated ${minutesAgo} min
+ago`}
+ </Text>
+ </View>
+ </View>
+ <View style={s.stats}>
+ <View style={s.stat}><Text style={s.statValue}>{vm.people}</Text><Text style={s.statLabel}>PEOPLE
+AHEAD</Text></View>
+ <View style={s.stat}><Text style={s.statValue}>{vm.branch.distanceKm.toFixed(1)} km</Text><Text
+style={s.statLabel}>DISTANCE</Text></View>
+ <View style={s.stat}><Text style={s.statValue}>{vm.branch.openNow ? 'Open' : 'Closed'}</Text><Text
+style={s.statLabel}>STATUS</Text></View>
+ </View>
+ <Text style={s.footnote}>
+ Refreshes every 30 seconds while the app is open. Waits are modelled estimates, not a live feed from
+the branch.
+ </Text>
+ <TouchableOpacity style={s.button} onPress={goPlan}>
+ <Ionicons name="calendar-outline" size={18} color="white" />
+ <Text style={s.buttonText}>Plan a quieter visit</Text>
+ </TouchableOpacity>
+ </>
+ )}
+ </ScrollView>
+ );
 }
-
 const s = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#F6F7F2' }, content: { padding: 22, paddingBottom: 32 }, top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 19 }, back: { width: 42, height: 42, borderRadius: 15, backgroundColor: '#FFF', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#E9EDE6' }, kicker: { color: '#819089', fontSize: 10, letterSpacing: 1.5, fontWeight: '700' }, title: { color: ink, fontSize: 30, lineHeight: 32, fontWeight: '700', letterSpacing: -1 }, subtitle: { color: '#78867F', fontSize: 12, lineHeight: 18, marginTop: 7, marginBottom: 17 }, branch: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#FFF', padding: 11, borderRadius: 15, borderWidth: 1, borderColor: '#E9EDE6', marginBottom: 14 }, branchIcon: { width: 38, height: 38, borderRadius: 13, backgroundColor: '#EAF2EB', alignItems: 'center', justifyContent: 'center' }, branchName: { color: ink, fontSize: 11, fontWeight: '700' }, branchMeta: { color: '#89958E', fontSize: 9, marginTop: 4 }, toggle: { flexDirection: 'row', padding: 4, borderRadius: 13, backgroundColor: '#EAEFE8', marginBottom: 12 }, toggleItem: { flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 10 }, toggleSelected: { backgroundColor: '#FFF', shadowColor: '#172D2A', shadowOpacity: 0.06, shadowRadius: 4, elevation: 1 }, toggleText: { color: '#819089', fontSize: 10, fontWeight: '600' }, toggleTextSelected: { color: green, fontWeight: '700' }, chartCard: { backgroundColor: '#FFF', borderWidth: 1, borderColor: '#E9EDE6', borderRadius: 18, padding: 13, marginBottom: 12 }, chartTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, chartTitle: { color: ink, fontSize: 12, fontWeight: '700' }, chartSub: { color: '#919C96', fontSize: 9, marginTop: 4 }, average: { alignItems: 'flex-end' }, averageValue: { color: green, fontSize: 14, fontWeight: '700' }, averageLabel: { color: '#99A39D', fontSize: 7, letterSpacing: 0.8, marginTop: 3 }, chartArea: { flexDirection: 'row', height: 168, marginTop: 14 }, axis: { width: 23, justifyContent: 'space-between', paddingBottom: 22 }, axisText: { color: '#A0AAA4', fontSize: 8 }, plot: { flex: 1, position: 'relative', marginBottom: 21 }, gridLine: { position: 'absolute', left: 0, right: 0, height: 1, backgroundColor: '#EDF0EA' }, bars: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-around', zIndex: 1 }, barColumn: { alignItems: 'center', justifyContent: 'flex-end', height: '100%', flex: 1, gap: 3 }, bar: { width: 15, minHeight: 8, borderRadius: 5 }, barValue: { position: 'absolute', top: -14, color: '#839087', fontSize: 7 }, hour: { position: 'absolute', bottom: -18, color: '#929D96', fontSize: 8 }, legend: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 1 }, legendDot: { width: 7, height: 7, borderRadius: 4, marginLeft: 8 }, legendText: { color: '#88958E', fontSize: 8 }, insight: { flexDirection: 'row', gap: 10, backgroundColor: '#F7F1E6', borderRadius: 16, padding: 12, marginBottom: 19 }, insightIcon: { width: 34, height: 34, borderRadius: 11, backgroundColor: '#F1E5CC', alignItems: 'center', justifyContent: 'center' }, insightKicker: { color: '#A17B3D', fontSize: 8, letterSpacing: 0.9, fontWeight: '700' }, insightTitle: { color: '#5C4A2F', fontSize: 12, fontWeight: '700', marginTop: 3 }, insightCopy: { color: '#8A795B', fontSize: 9, lineHeight: 13, marginTop: 3 }, sectionTitle: { color: ink, fontSize: 14, fontWeight: '700', marginBottom: 9 }, pattern: { flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: '#FFF', borderWidth: 1, borderColor: '#E9EDE6', borderRadius: 14, padding: 10, marginBottom: 8 }, patternIcon: { width: 33, height: 33, borderRadius: 11, backgroundColor: '#F7F0E2', alignItems: 'center', justifyContent: 'center' }, patternTitle: { color: ink, fontSize: 10, fontWeight: '700' }, patternCopy: { color: '#8C9891', fontSize: 9, marginTop: 3 }, patternValue: { color: '#A2773E', fontSize: 10, fontWeight: '700' }, footnote: { color: '#9AA49F', fontSize: 9, lineHeight: 14, textAlign: 'center', marginTop: 5 },
+ page: { flex: 1, backgroundColor: '#F6F7F2' },
+ content: { padding: 22, paddingBottom: 32 },
+ top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 19 },
+ round: { width: 42, height: 42, borderRadius: 15, backgroundColor: '#FFF', alignItems: 'center', justifyContent:
+'center', borderWidth: 1, borderColor: '#E9EDE6' },
+ kicker: { color: '#819089', fontSize: 10, letterSpacing: 1.5, fontWeight: '700' },
+ title: { color: ink, fontSize: 26, fontWeight: '700', letterSpacing: -0.8 },
+ subtitle: { color: '#78867F', fontSize: 12, marginTop: 6, marginBottom: 16 },
+ error: { color: '#C0563F', fontSize: 12, marginBottom: 12 },
+ card: { backgroundColor: '#FFF', borderWidth: 1, borderColor: '#E9EDE6', borderRadius: 18, padding: 18,
+marginBottom: 12 },
+ caption: { color: '#8D9992', fontSize: 9, letterSpacing: 1, fontWeight: '700' },
+ big: { color: ink, fontSize: 48, fontWeight: '700', marginTop: 4 },
+ unit: { fontSize: 16, fontWeight: '600', color: '#78867F' },
+ track: { height: 8, borderRadius: 4, backgroundColor: '#EDF0EA', marginTop: 12, overflow: 'hidden' },
+ fill: { height: 8, borderRadius: 4 },
+ row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 },
+ tag: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 },
+ tagText: { fontSize: 9, fontWeight: '700', letterSpacing: 0.8 },
+ meta: { color: '#8D9992', fontSize: 10 },
+ stats: { flexDirection: 'row', gap: 10, marginBottom: 12 },
+ stat: { flex: 1, backgroundColor: '#FFF', borderWidth: 1, borderColor: '#E9EDE6', borderRadius: 14, padding: 12,
+alignItems: 'center' },
+ statValue: { color: ink, fontSize: 15, fontWeight: '700' },
+ statLabel: { color: '#96A19B', fontSize: 8, letterSpacing: 0.8, marginTop: 4, fontWeight: '700' },
+ footnote: { color: '#9AA49F', fontSize: 10, lineHeight: 15, textAlign: 'center', marginVertical: 8 },
+ button: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: green,
+borderRadius: 16, paddingVertical: 14, marginTop: 8 },
+ buttonText: { color: '#FFF', fontWeight: '700', fontSize: 14 },
 });
