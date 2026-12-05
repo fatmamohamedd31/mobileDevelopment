@@ -73,20 +73,20 @@ export default function Index() {
         />
       )}
 
-      {(screen as string) === 'bestTime' && (
+      {screen === 'bestTime' && (
         <BestTimeScreen
           goBack={() => setScreen('home')}
-          onPlanVisit={() => setScreen('planner' as Screen)}
+          onPlanVisit={() => setScreen('planner')}
         />
       )}
 
-      {(screen as string) === 'planner' && (
+      {screen === 'planner' && (
         <VisitPlannerScreen
           goBack={() => setScreen('bestTime' as Screen)}
         />
       )}
 
-      {(screen as string) === 'notifications' && (
+      {screen === 'notifications' && (
         <NotificationsScreen
           goBack={() => setScreen('home')}
         />
