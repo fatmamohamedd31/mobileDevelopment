@@ -2,7 +2,16 @@ import React from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 
-export type Screen = 'home' | 'search' | 'branch' | 'queue' | 'compare' | 'trends';
+export type Screen =
+  | 'home'
+  | 'search'
+  | 'branch'
+  | 'queue'
+  | 'compare'
+  | 'trends'
+  | 'bestTime'
+  | 'planner'
+  | 'notifications';
 const ink = '#172D2A';
 const muted = '#75817C';
 const green = '#1D6B59';
@@ -38,7 +47,15 @@ function BranchCard({ branch, onPress }: { branch: typeof branches[number]; onPr
 }
 
 function BottomNav({ active, onSelect }: { active: Screen; onSelect: (s: Screen) => void }) {
-  const activeTab: Screen = active === 'queue' || active === 'compare' || active === 'trends' ? 'home' : active;
+  const activeTab: Screen =
+    active === 'queue' ||
+    active === 'compare' ||
+    active === 'trends' ||
+    active === 'bestTime' ||
+    active === 'planner' ||
+    active === 'notifications'
+      ? 'home'
+      : active;
   const items: { id: Screen; icon: keyof typeof Ionicons.glyphMap; label: string }[] = [
     { id: 'home', icon: 'home-outline', label: 'Home' }, { id: 'search', icon: 'search-outline', label: 'Explore' }, { id: 'branch', icon: 'map-outline', label: 'Branch' },
   ];

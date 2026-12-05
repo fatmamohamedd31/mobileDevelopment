@@ -1,0 +1,74 @@
+updated
+# Please enter the commit message for your changes. Lines starting
+# with '#' will be ignored, and an empty message aborts the commit.
+#
+# On branch main
+# Your branch is behind 'origin/main' by 2 commits, and can be fast-forwarded.
+#   (use "git pull" to update your local branch)
+#
+# Changes to be committed:
+#	deleted:    .gitignore
+#	deleted:    AGENTS.md
+#	deleted:    App.js
+#	deleted:    LICENSE
+#	deleted:    app.json
+#	deleted:    data.js
+#	deleted:    index.js
+#	deleted:    package-lock.json
+#	deleted:    package.json
+#	renamed:    screens/AlertsScreen.jsx -> queueLess/src/components/screens/salma'sScreens/AlertsScreen.jsx
+#	renamed:    screens/BestTimeScreen.jsx -> queueLess/src/components/screens/salma'sScreens/BestTimeScreen.jsx
+#	renamed:    screens/PlannerScreen.jsx -> queueLess/src/components/screens/salma'sScreens/PlannerScreen.jsx
+#	modified:   queueLess/tsconfig.json
+#	deleted:    salma-visits/.gitignore
+#	deleted:    salma-visits/.vscode/extensions.json
+#	deleted:    salma-visits/.vscode/settings.json
+#	deleted:    salma-visits/AGENTS.md
+#	deleted:    salma-visits/LICENSE
+#	deleted:    salma-visits/README.md
+#	deleted:    salma-visits/app.json
+#	deleted:    salma-visits/assets/expo.icon/Assets/expo-symbol 2.svg
+#	deleted:    salma-visits/assets/expo.icon/Assets/grid.png
+#	deleted:    salma-visits/assets/expo.icon/icon.json
+#	deleted:    salma-visits/assets/images/android-icon-background.png
+#	deleted:    salma-visits/assets/images/android-icon-foreground.png
+#	deleted:    salma-visits/assets/images/android-icon-monochrome.png
+#	deleted:    salma-visits/assets/images/expo-badge-white.png
+#	deleted:    salma-visits/assets/images/expo-badge.png
+#	deleted:    salma-visits/assets/images/expo-logo.png
+#	deleted:    salma-visits/assets/images/favicon.png
+#	deleted:    salma-visits/assets/images/icon.png
+#	deleted:    salma-visits/assets/images/logo-glow.png
+#	deleted:    salma-visits/assets/images/react-logo.png
+#	deleted:    salma-visits/assets/images/react-logo@2x.png
+#	deleted:    salma-visits/assets/images/react-logo@3x.png
+#	deleted:    salma-visits/assets/images/splash-icon.png
+#	deleted:    salma-visits/assets/images/tabIcons/explore.png
+#	deleted:    salma-visits/assets/images/tabIcons/explore@2x.png
+#	deleted:    salma-visits/assets/images/tabIcons/explore@3x.png
+#	deleted:    salma-visits/assets/images/tabIcons/home.png
+#	deleted:    salma-visits/assets/images/tabIcons/home@2x.png
+#	deleted:    salma-visits/assets/images/tabIcons/home@3x.png
+#	deleted:    salma-visits/assets/images/tutorial-web.png
+#	deleted:    salma-visits/babel.config.js
+#	deleted:    salma-visits/global.css
+#	deleted:    salma-visits/metro.config.js
+#	deleted:    salma-visits/nativewind-env.d.ts
+#	deleted:    salma-visits/package-lock.json
+#	deleted:    salma-visits/package.json
+#	deleted:    salma-visits/src/app/(tabs)/_layout.tsx
+#	deleted:    salma-visits/src/app/(tabs)/checkin.tsx
+#	deleted:    salma-visits/src/app/(tabs)/history.tsx
+#	deleted:    salma-visits/src/app/(tabs)/profile.tsx
+#	deleted:    salma-visits/src/app/_layout.tsx
+#	deleted:    salma-visits/src/app/index.tsx
+#	deleted:    salma-visits/src/components/ui.tsx
+#	deleted:    salma-visits/src/data/mock.ts
+#	deleted:    salma-visits/src/lib/format.ts
+#	deleted:    salma-visits/src/screens/CheckInScreen.tsx
+#	deleted:    salma-visits/src/screens/ProfileScreen.tsx
+#	deleted:    salma-visits/src/screens/VisitHistoryScreen.tsx
+#	deleted:    salma-visits/tailwind.config.js
+#	deleted:    salma-visits/theme.js
+#	deleted:    salma-visits/tsconfig.json
+#
