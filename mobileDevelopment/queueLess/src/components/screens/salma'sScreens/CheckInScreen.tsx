@@ -1,13 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { memo, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Switch, Text, View } from 'react-native';
-import { Button, Card, Chip, ScreenHeader, Section, TONE, waitTone, type IconName } from './salmaUi';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Button, Card, Chip, ScreenHeader, Section, TONE, colors, waitTone, type IconName } from './salmaUi';
 import { mmss } from '../../../utils/format';
 import type { NearbyBranch } from '../../../models/types';
 import { MAX_CHECKIN_DISTANCE_M, WAIT_OPTIONS, waitMinutes } from '../../../utils/checkIn';
-import { useCheckInViewModel } from '../../../viewmodels/useCheckInViewModel';
+import { useCheckInViewModel, type Videos } from '../../../viewmodels/useCheckInViewModel';
+import BranchMap from './BranchMap';
+import type { LatLng } from '../../../utils/maps';
 
 const MAX_DISTANCE_M = MAX_CHECKIN_DISTANCE_M; // FR6: check-in only when the user is near the branch (200 m)
+const { ink, muted, green, pale, errorBg, errorText } = colors;
 
 /* Seconds since `startedAt`. Ticks once a second only while a check-in is running. */
 function useElapsed(startedAt: number | null) {
@@ -23,10 +26,6 @@ function useElapsed(startedAt: number | null) {
 
 /* ---------- branch picker row ---------- */
 const BranchOption = memo(function BranchOption({
-
-
-
-
   branch,
   selected,
   locked,
@@ -38,74 +37,131 @@ const BranchOption = memo(function BranchOption({
   onPress: (id: string) => void;
 }) {
   const near = branch.distance <= MAX_DISTANCE_M;
-  const tone = { bg: near ? '#E9F3EC' : '#F9EDE7', text: near ? '#537653' : '#A95F43' };
+  const tone = { bg: near ? pale : errorBg, text: near ? green : errorText };
   return (
-     <Pressable
-       disabled={locked}
-       onPress={() => onPress(branch.id)}
-       style={{
-         flexDirection: 'row',
-         alignItems: 'center',
-         borderRadius: 16,
-         borderWidth: 1,
-         borderColor: selected ? '#537653' : '#E5E4DC',
-         backgroundColor: selected ? '#E9F3EC' : '#FFFDF8',
-         padding: 16,
-         opacity: locked && !selected ? 0.4 : 1,
-       }}
-     >
-       <Ionicons
-          name={selected ? 'radio-button-on' : 'radio-button-off'}
-          size={22}
-          color={selected ? '#537653' : '#87918A'}
-       />
-       <View style={{ marginLeft: 12, flex: 1 }}>
-          <Text style={{ fontSize: 16, fontWeight: '700', color: '#25332B' }}>{branch.name}</Text>
-          <Text style={{ fontSize: 12, color: '#87918A' }}>{branch.category}</Text>
-       </View>
-       <View
-         style={{
-           borderRadius: 999,
-           paddingHorizontal: 12,
-           paddingVertical: 4,
-           backgroundColor: tone.bg,
-         }}
-       >
-          <Text style={{ fontSize: 12, fontWeight: '700', color: tone.text }}>
-            {branch.distance} m · {near ? 'in range' : 'too far'}
-          </Text>
-       </View>
-     </Pressable>
+    <Pressable
+      disabled={locked}
+      onPress={() => onPress(branch.id)}
+      style={[
+        s.option,
+        { borderColor: selected ? green : colors.line, backgroundColor: selected ? pale : '#FFFFFF', opacity: locked && !selected ? 0.4 : 1 },
+      ]}
+    >
+      <Ionicons name={selected ? 'radio-button-on' : 'radio-button-off'} size={22} color={selected ? green : muted} />
+      <View style={{ marginLeft: 12, flex: 1 }}>
+        <Text style={s.optionName} numberOfLines={1}>{branch.name}</Text>
+        <Text style={s.optionMeta}>{branch.category}</Text>
+      </View>
+      <View style={[s.pill, { backgroundColor: tone.bg }]}>
+        <Text style={[s.pillText, { color: tone.text }]}>
+          {branch.distance} m · {near ? 'in range' : 'too far'}
+        </Text>
+      </View>
+    </Pressable>
   );
 });
 
 /* ---------- queue-length stepper ---------- */
 const RoundButton = ({ icon, onPress }: { icon: IconName; onPress: () => void }) => (
-   <Pressable
-     onPress={onPress}
-     style={{
-       height: 44,
-       width: 44,
-       alignItems: 'center',
-       justifyContent: 'center',
-       borderRadius: 999,
-       backgroundColor: '#537653',
-     }}
-   >
-     <Ionicons name={icon} size={22} color="#FFFFFF" />
-   </Pressable>
+  <Pressable onPress={onPress} style={s.round}>
+    <Ionicons name={icon} size={22} color="#FFFFFF" />
+  </Pressable>
 );
 
 const Stepper = memo(function Stepper({ value, onChange }: { value: number; onChange: (delta: number) => void }) {
   return (
-     <View className="flex-row items-center justify-center gap-8">
-       <RoundButton icon="remove" onPress={() => onChange(-1)} />
-       <View className="items-center">
-         <Text className="text-4xl font-bold text-[#25332B]">{value}</Text>
-         <Text className="text-xs text-[#87918A]">people ahead</Text>
-       </View>
-       <RoundButton icon="add" onPress={() => onChange(1)} />
-     </View>
+    <View style={s.stepper}>
+      <RoundButton icon="remove" onPress={() => onChange(-1)} />
+      <View style={{ alignItems: 'center' }}>
+        <Text style={s.stepValue}>{value}</Text>
+        <Text style={s.small}>people ahead</Text>
+      </View>
+      <RoundButton icon="add" onPress={() => onChange(1)} />
+    </View>
+  );
+});
+
+/* ---------- YouTube videos to watch while waiting (YouTube Data API v3) ---------- */
+const WaitingVideos = memo(function WaitingVideos({
+  videos,
+  onPlay,
+  onRetry,
+}: {
+  videos: Videos;
+  onPlay: (id: string) => void;
+  onRetry: () => void;
+}) {
+  return (
+    <Section title="While you wait">
+      <Card style={{ gap: 12 }}>
+        {videos.status === 'loading' || videos.status === 'idle' ? (
+          <ActivityIndicator color={green} />
+        ) : videos.status === 'error' ? (
+          <View style={{ gap: 8 }}>
+            <Text style={[s.small, { color: errorText }]}>{videos.error ?? 'Videos are not available.'}</Text>
+            <Button label="Try again" variant="outline" icon="refresh" onPress={onRetry} />
+          </View>
+        ) : videos.items.length === 0 ? (
+          <Text style={s.small}>No videos found right now.</Text>
+        ) : (
+          videos.items.map((v) => (
+            <Pressable
+              key={v.id}
+              onPress={() => onPlay(v.id)}
+              accessibilityRole="link"
+              accessibilityLabel={`${v.title}, by ${v.channel}`}
+              accessibilityHint="Opens the video in YouTube"
+              style={({ pressed }) => [s.videoRow, pressed && { opacity: 0.6 }]}
+            >
+              {v.thumbnail ? (
+                <Image source={{ uri: v.thumbnail }} accessible={false} style={s.thumb} resizeMode="cover" />
+              ) : (
+                <View style={[s.thumb, { alignItems: 'center', justifyContent: 'center', backgroundColor: pale }]}>
+                  <Ionicons name="play" size={20} color={green} />
+                </View>
+              )}
+              <View style={{ marginLeft: 12, flex: 1 }}>
+                <Text style={s.label} numberOfLines={2}>{v.title}</Text>
+                <Text style={s.small} numberOfLines={1}>{v.channel}</Text>
+              </View>
+              <Ionicons name="open-outline" size={18} color={muted} />
+            </Pressable>
+          ))
+        )}
+      </Card>
+    </Section>
+  );
+});
+
+/* ---------- map of the selected branch (Google Maps + Google Routes walking time) ---------- */
+const MapCard = memo(function MapCard({
+  name,
+  branch,
+  user,
+  walkMinutes,
+  distance,
+  onOpen,
+}: {
+  name: string;
+  branch: LatLng;
+  user: LatLng | null;
+  walkMinutes: number | null;
+  distance: number;
+  onOpen: () => void;
+}) {
+  return (
+    <View style={{ marginTop: 18, gap: 10 }}>
+      <View style={s.mapBox}>
+        <BranchMap branch={branch} user={user} name={name} />
+      </View>
+      {walkMinutes ? (
+        <View accessible accessibilityLabel={`About ${walkMinutes} minutes on foot`} style={s.walkRow}>
+          <Ionicons name="walk-outline" size={18} color={green} />
+          <Text style={s.label}>About {walkMinutes} min walk · {distance >= 1000 ? `${(distance / 1000).toFixed(1)} km` : `${distance} m`} away</Text>
+        </View>
+      ) : null}
+      <Button label="Open in Google Maps" variant="outline" icon="navigate-outline" onPress={onOpen} />
+    </View>
   );
 });
 
@@ -118,142 +174,175 @@ export default function CheckInScreen() {
   const waitedMin = waitMinutes(vm.finalSeconds);
 
   return (
-    <View className="flex-1 bg-[#F8F7F2]">
+    <View style={s.page}>
       <ScreenHeader title="Check in" subtitle="Help others by sharing the queue as it is right now" />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 48 }} showsVerticalScrollIndicator={false}>
-        {vm.loading && <ActivityIndicator className="mt-4" />}
+      <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
+        {vm.loading && <ActivityIndicator style={{ marginTop: 16 }} color={green} />}
         {vm.notice && (
-           <View className="mt-4 rounded-2xl bg-[#F9EDE7] px-4 py-3">
-             <Text className="text-xs text-[#A95F43]">{vm.notice}</Text>
-           </View>
+          <View style={s.errorBox}>
+            <Text style={s.errorText}>{vm.notice}</Text>
+          </View>
         )}
 
         <Section title="Where are you?">
-          <View className="gap-2">
+          <View style={{ gap: 8 }}>
             {vm.branches.map((b) => (
               <BranchOption
                 key={b.id}
                 branch={b}
                 selected={b.id === vm.branchId}
                 locked={phase !== 'idle'}
-
-
-
-                  onPress={vm.selectBranch}
-               />
+                onPress={vm.selectBranch}
+              />
             ))}
-            {!vm.loading && vm.branches.length === 0 && (
-               <Text className="px-1 text-sm text-[#87918A]">No branches found nearby.</Text>
-            )}
+            {!vm.loading && vm.branches.length === 0 && <Text style={s.small}>No branches found nearby.</Text>}
           </View>
         </Section>
 
+        {vm.target && branch && (
+          <MapCard
+            name={branch.name}
+            branch={vm.target}
+            user={vm.user}
+            walkMinutes={vm.walkMinutes}
+            distance={branch.distance}
+            onOpen={vm.openMaps}
+          />
+        )}
+
         {phase === 'idle' && branch && (
-           <View className="mt-5 gap-2">
-             <Button
-                label={vm.busy ? 'Checking your location…' : `Check in at ${branch.name}`}
-                icon="location"
-                onPress={vm.checkIn}
-                disabled={!vm.inRange || vm.busy}
-             />
-             {!vm.inRange && (
-                <Text className="px-1 text-center text-xs text-[#A95F43]">
-                  You must be within {MAX_DISTANCE_M} m of the branch to check in.
-                </Text>
-             )}
-           </View>
+          <View style={{ marginTop: 18, gap: 8 }}>
+            <Button
+              label={vm.busy ? 'Checking your location…' : `Check in at ${branch.name}`}
+              icon="location"
+              onPress={vm.checkIn}
+              disabled={!vm.inRange || vm.busy}
+            />
+            {!vm.inRange && (
+              <Text style={[s.small, { textAlign: 'center', color: errorText }]}>
+                You must be within {MAX_DISTANCE_M} m of the branch to check in.
+              </Text>
+            )}
+          </View>
         )}
 
         {phase === 'waiting' && (
           <>
-            <Card className="mt-5 items-center bg-[#2E3932]">
-              <Text className="text-xs font-bold uppercase tracking-widest text-[#D9EEE3]">Waiting for</Text>
-              <Text className="mt-1 text-5xl font-bold text-white">{mmss(elapsed)}</Text>
-              <Text className="mt-1 text-xs text-[#D9EEE3]">at {branch?.name}</Text>
+            <Card style={s.timerCard}>
+              <Text style={s.timerLabel}>WAITING FOR</Text>
+              <Text style={s.timer}>{mmss(elapsed)}</Text>
+              <Text style={s.timerLabel}>at {branch?.name}</Text>
             </Card>
 
+            <WaitingVideos videos={vm.videos} onPlay={vm.playVideo} onRetry={vm.retryVideos} />
+
             <Section title="Report the queue">
-               <Card className="gap-5">
-                 <Stepper value={queue} onChange={vm.changeQueue} />
-                 {vm.errors.queue && <Text className="text-xs text-[#A95F43]">{vm.errors.queue}</Text>}
-                 <View>
-                    <Text className="mb-2 text-sm font-semibold text-[#25332B]">Estimated wait (minutes)</Text>
-                    <View className="flex-row flex-wrap gap-2">
-                       {WAIT_OPTIONS.map((m) => (
-                         <Chip key={m} label={`${m}m`} active={m === waitEst} onPress={vm.pickWait} />
-                       ))}
-                    </View>
-                    {vm.errors.waitEst && <Text className="mt-2 text-xs text-[#A95F43]">{vm.errors.waitEst}</Text>}
-                 </View>
-                 <View className="flex-row items-center justify-between">
-                    <View className="flex-1 pr-4">
-                       <Text className="text-sm font-semibold text-[#25332B]">Share live with others</Text>
-                       <Text className="text-xs text-[#87918A]">Your report appears anonymously for this branch.</Text>
-                    </View>
-                    <Switch
-                       value={share}
-                       onValueChange={vm.setShare}
-                       trackColor={{ false: '#E5E4DC', true: '#537653' }}
-                       thumbColor="#FFFFFF"
-                    />
-                 </View>
-                 <Button
-                    label={sent ? (share ? 'Report shared ✓' : 'Report saved ✓') : 'Submit report'}
-                    icon={sent ? 'checkmark-circle' : 'send'}
-                    onPress={vm.submitReport}
-                    disabled={sent}
-                 />
-               </Card>
+              <Card style={{ gap: 18 }}>
+                <Stepper value={queue} onChange={vm.changeQueue} />
+                {vm.errors.queue && <Text style={[s.small, { color: errorText }]}>{vm.errors.queue}</Text>}
+                <View>
+                  <Text style={s.label}>Estimated wait (minutes)</Text>
+                  <View style={s.wrap}>
+                    {WAIT_OPTIONS.map((m) => (
+                      <Chip key={m} label={`${m}m`} active={m === waitEst} onPress={vm.pickWait} />
+                    ))}
+                  </View>
+                  {vm.errors.waitEst && <Text style={[s.small, { color: errorText, marginTop: 8 }]}>{vm.errors.waitEst}</Text>}
+                </View>
+                <View style={s.shareRow}>
+                  <View style={{ flex: 1, paddingRight: 14 }}>
+                    <Text style={s.label}>Share live with others</Text>
+                    <Text style={s.small}>Your report appears anonymously for this branch.</Text>
+                  </View>
+                  <Switch
+                    value={share}
+                    onValueChange={vm.setShare}
+                    trackColor={{ false: '#E5E4DC', true: green }}
+                    thumbColor="#FFFFFF"
+                  />
+                </View>
+                <Button
+                  label={sent ? (share ? 'Report shared ✓' : 'Report saved ✓') : 'Submit report'}
+                  icon={sent ? 'checkmark-circle' : 'send'}
+                  onPress={vm.submitReport}
+                  disabled={sent}
+                />
+              </Card>
             </Section>
 
-             <View className="mt-4">
-               <Button label={vm.busy ? 'Saving…' : "I've been served"} variant="outline" icon="flag" onPress={vm.finish} disabled={vm.busy} />
-             </View>
-           </>
+            <View style={{ marginTop: 14 }}>
+              <Button label={vm.busy ? 'Saving…' : "I've been served"} variant="outline" icon="flag" onPress={vm.finish} disabled={vm.busy} />
+            </View>
+          </>
         )}
 
         {phase === 'done' && (
-          <Card className="mt-5 items-center gap-2">
-            <Ionicons name="checkmark-circle" size={48} color={'#537653'} />
-            <Text className="text-lg font-bold text-[#25332B]">Visit logged</Text>
-            <Text className="text-center text-sm text-[#87918A]">
-              You waited {waitedMin} min at {branch?.name}. It now appears in your
-              history and helps improve predictions.
+          <Card style={{ marginTop: 18, alignItems: 'center', gap: 8 }}>
+            <Ionicons name="checkmark-circle" size={48} color={green} />
+            <Text style={s.doneTitle}>Visit logged</Text>
+            <Text style={[s.small, { textAlign: 'center' }]}>
+              You waited {waitedMin} min at {branch?.name}. It now appears in your history and helps improve predictions.
             </Text>
-            <View className="mt-3 self-stretch">
+            <View style={{ marginTop: 10, alignSelf: 'stretch' }}>
               <Button label="Start a new check-in" variant="outline" onPress={vm.reset} />
+            </View>
+          </Card>
+        )}
 
-
-
+        <Section title="Live from others">
+          <Card style={{ gap: 12 }}>
+            {vm.reports.length === 0 ? (
+              <Text style={s.small}>No live reports yet. Be the first to share.</Text>
+            ) : (
+              vm.reports.map((r) => {
+                const t = TONE[waitTone(r.minutes)];
+                return (
+                  <View key={r.id} style={s.reportRow}>
+                    <View style={[s.reportIcon, { backgroundColor: t.bg }]}>
+                      <Ionicons name="people" size={18} color={t.icon} />
                     </View>
-                  </Card>
-             )}
-
-             <Section title="Live from others">
-               <Card className="gap-3">
-                 {vm.reports.length === 0 ? (
-                    <Text className="text-sm text-[#87918A]">No live reports yet. Be the first to share.</Text>
-                 ) : (
-                    vm.reports.map((r) => {
-                       const t = TONE[waitTone(r.minutes)];
-                       return (
-                          <View key={r.id} className="flex-row items-center">
-                            <View className={`h-10 w-10 items-center justify-center rounded-full ${t.bg}`}>
-                              <Ionicons name="people" size={18} color={t.icon} />
-                            </View>
-                            <View className="ml-3 flex-1">
-                              <Text className="text-sm font-semibold text-[#25332B]">
-                                {r.queue} ahead · ~{r.minutes} min
-                              </Text>
-                              <Text className="text-xs text-[#87918A]">{r.ago}</Text>
-                            </View>
-                          </View>
-                       );
-                    })
-                 )}
-               </Card>
-             </Section>
-           </ScrollView>
-         </View>
-    );
+                    <View style={{ marginLeft: 12, flex: 1 }}>
+                      <Text style={s.label}>
+                        {r.queue} ahead · ~{r.minutes} min
+                      </Text>
+                      <Text style={s.small}>{r.ago}</Text>
+                    </View>
+                  </View>
+                );
+              })
+            )}
+          </Card>
+        </Section>
+      </ScrollView>
+    </View>
+  );
 }
+
+const s = StyleSheet.create({
+  page: { flex: 1, backgroundColor: colors.page },
+  content: { paddingHorizontal: 22, paddingBottom: 28 },
+  errorBox: { marginTop: 10, borderRadius: 14, backgroundColor: errorBg, paddingHorizontal: 14, paddingVertical: 10 },
+  errorText: { color: errorText, fontSize: 11 },
+  option: { flexDirection: 'row', alignItems: 'center', borderRadius: 17, borderWidth: 1, padding: 14 },
+  optionName: { color: ink, fontSize: 13, fontWeight: '700', textAlign: 'left' }, // left-aligned so Arabic names do not jump to the right
+  optionMeta: { color: muted, fontSize: 10, marginTop: 3, textAlign: 'left' },
+  pill: { borderRadius: 9, paddingHorizontal: 10, paddingVertical: 5, marginLeft: 8 },
+  pillText: { fontSize: 10, fontWeight: '700' },
+  round: { height: 44, width: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: green },
+  stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 32 },
+  stepValue: { color: ink, fontSize: 34, fontWeight: '700' },
+  small: { color: muted, fontSize: 11 },
+  label: { color: ink, fontSize: 12, fontWeight: '700', marginBottom: 2 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
+  shareRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  timerCard: { marginTop: 18, alignItems: 'center', backgroundColor: '#1D5C4D', borderColor: '#1D5C4D' },
+  timerLabel: { color: '#B9D7C7', fontSize: 10, fontWeight: '700', letterSpacing: 1.2 },
+  timer: { color: '#FFFFFF', fontSize: 44, fontWeight: '700', marginVertical: 4, letterSpacing: -1 },
+  doneTitle: { color: ink, fontSize: 17, fontWeight: '700' },
+  reportRow: { flexDirection: 'row', alignItems: 'center' },
+  mapBox: { height: 190, overflow: 'hidden', borderRadius: 17, borderWidth: 1, borderColor: colors.line },
+  walkRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  videoRow: { flexDirection: 'row', alignItems: 'center', minHeight: 56 },
+  thumb: { height: 56, width: 96, borderRadius: 10, backgroundColor: pale },
+  reportIcon: { height: 40, width: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20 },
+});

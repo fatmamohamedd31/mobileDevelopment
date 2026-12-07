@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Linking } from 'react-native';
 import { useRepos } from '../context/AppProvider';
 import { getCoordinatesOrDefault, getCurrentCoordinates } from '../services/locationService';
 import { scheduleIn, cancelReminder } from '../services/notificationService';
 import { AppError, toAppError } from '../errors/AppError';
+import { openVideo, searchWaitingVideos } from '../services/youtubeService';
+import { WAITING_VIDEO_QUERY, type WaitingVideo } from '../utils/youtube';
+import { directionsUrl, hasArabic } from '../utils/maps';
 import {
   MAX_CHECKIN_DISTANCE_M, ReportValidation, buildVisit, distanceMeters, elapsedSeconds, isInRange,
 validateQueueReport,
@@ -12,6 +16,8 @@ import { averageWait } from '../utils/queueAnalytics';
 import type { ActiveCheckIn, Branch, NearbyBranch, QueueReport } from '../models/types';
 
 export type Phase = 'idle' | 'waiting' | 'done';
+export type Videos = { status: 'idle' | 'loading' | 'ready' | 'error'; items: WaitingVideo[]; error: string | null };
+const NO_VIDEOS: Videos = { status: 'idle', items: [], error: null };
 const REMINDER_AFTER_S = 10 * 60; // "Check-in reminders" preference: nudge after 10 minutes of waiting
 const MAX_LISTED = 6;
 
@@ -33,6 +39,9 @@ export function useCheckInViewModel() {
   const [errors, setErrors] = useState<ReportValidation['errors']>({});
   const [reports, setReports] = useState<QueueReport[]>([]);
   const [busy, setBusy] = useState(false);
+  const [videos, setVideos] = useState<Videos>(NO_VIDEOS);
+  const [videoAttempt, setVideoAttempt] = useState(0);
+  const [walkMinutes, setWalkMinutes] = useState<number | null>(null);
 
      /** GPS (device feature) -> nearby branches (Google Places) -> distance in metres; resumes a running check-in.
 */
@@ -44,7 +53,7 @@ export function useCheckInViewModel() {
       setOrigin(loc.coords);
       setLocationKnown(!loc.usedFallback);
       const res = await branchRepo.getNearby(loc.coords);
-      let list = [...res.branches].sort((a, b) => a.distanceKm - b.distanceKm).slice(0, MAX_LISTED);
+      let list = res.branches.filter(b => !hasArabic(b.name)).sort((a, b) => a.distanceKm - b.distanceKm).slice(0, MAX_LISTED);
       if (running && !list.some(b => b.id === running.branchId)) {
         const b = await branchRepo.getById(running.branchId);
         if (b) list = [b, ...list];
@@ -148,6 +157,37 @@ export function useCheckInViewModel() {
   const changeQueue = useCallback((d: number) => setQueue(q => Math.max(0, Math.min(200, q + d))), []);
   const pickWait = useCallback((label: string) => setWaitEst(parseInt(label, 10)), []);
 
+  /* Map card: Google Routes API gives the walking time from the user to the selected branch. */
+  const target = useMemo(() => places.find(p => p.id === branchId)?.location ?? null, [places, branchId]);
+  const user = locationKnown ? origin : null;
+  useEffect(() => {
+    setWalkMinutes(null);
+    if (!target || !user) return;
+    let alive = true;
+    branchRepo.walking(user, target).then(r => alive && setWalkMinutes(r ? r.minutes : null)).catch(() => {});
+    return () => { alive = false; };
+  }, [target, user, branchRepo]);
+  const openMaps = useCallback(async () => {
+    if (!target) return;
+    try { await Linking.openURL(directionsUrl(target)); } catch { setNotice('Could not open Google Maps.'); }
+  }, [target]);
+
+  /* Google YouTube Data API v3: short videos to watch while waiting (loaded once per check-in). */
+  const videoCategory = branch?.category ?? null;
+  useEffect(() => {
+    if (phase !== 'waiting' || !videoCategory) { setVideos(NO_VIDEOS); return; }
+    let alive = true;
+    setVideos({ status: 'loading', items: [], error: null });
+    searchWaitingVideos(WAITING_VIDEO_QUERY[videoCategory])
+      .then(items => alive && setVideos({ status: 'ready', items, error: null }))
+      .catch(e => alive && setVideos({ status: 'error', items: [], error: toAppError(e).userMessage }));
+    return () => { alive = false; };
+  }, [phase, videoCategory, videoAttempt]);
+  const retryVideos = useCallback(() => setVideoAttempt(n => n + 1), []);
+  const playVideo = useCallback(async (id: string) => {
+    try { await openVideo(id); } catch (e) { setNotice(toAppError(e).userMessage); }
+  }, []);
+
   return {
 
 
@@ -156,5 +196,6 @@ export function useCheckInViewModel() {
          phase, startedAt: active?.startedAt ?? null, finalSeconds,
          queue, changeQueue, waitEst, pickWait, share, setShare, sent, errors, reports,
          checkIn, submitReport, finish, reset, refresh: load,
+         videos, retryVideos, playVideo, target, user, walkMinutes, openMaps,
     };
 }
