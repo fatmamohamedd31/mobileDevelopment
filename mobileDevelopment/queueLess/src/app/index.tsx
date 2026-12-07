@@ -3,6 +3,8 @@ import { SafeAreaView, StatusBar, Text, TouchableOpacity, View } from 'react-nat
 import { Ionicons } from '@expo/vector-icons';
 
 import { AppProvider } from '../context/AppProvider';
+import { AuthProvider, useAuth } from '../context/AuthProvider';
+import AuthScreen from "../components/screens/fatma'sScreens/AuthScreen";
 import { green, styles } from '../ui';
 import type { Screen } from '../ui';
 
@@ -57,7 +59,9 @@ function TabBar({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) 
   );
 }
 
-export default function Index() {
+function MainApp() {
+  const { session } = useAuth();
+  const userName = (typeof session?.user.user_metadata?.full_name === 'string' && session.user.user_metadata.full_name.trim()) || session?.user.email?.split('@')[0] || 'there';
   const [screen, setScreen] = useState<Screen>('home');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
@@ -82,6 +86,7 @@ export default function Index() {
               openBranch={openBranch}
               query={query}
               setQuery={setQuery}
+              userName={userName}
             />
           )}
           {screen === 'search' && (
@@ -91,6 +96,7 @@ export default function Index() {
               category={category}
               setCategory={setCategory}
               openBranch={openBranch}
+              onBack={back}
             />
           )}
           {screen === 'branch' && (
@@ -121,3 +127,15 @@ export default function Index() {
     </AppProvider>
   );
 }
+function AuthenticatedApp() {
+  const { session } = useAuth();
+  return session ? <MainApp /> : <AuthScreen />;
+}
+
+export default function Index() {
+  return <AuthProvider><AuthenticatedApp /></AuthProvider>;
+}
+
+
+
+

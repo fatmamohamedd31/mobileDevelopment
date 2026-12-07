@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useRepos } from '../context/AppProvider';
-import { getCoordinatesOrDefault } from '../services/locationService.ts';
+import { getCoordinatesOrDefault } from '../services/locationService';
 import { toAppError } from '../errors/AppError';
 import type { Branch } from '../models/types';
 export function useHomeViewModel() {

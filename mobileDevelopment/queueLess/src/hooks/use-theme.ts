@@ -1,14 +1,5 @@
-/**
- * Learn more about light and dark modes:
- * https://docs.expo.dev/guides/color-schemes/
- */
-
-import { Colors } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-
+import { green, ink } from '../ui';
+import { useColorScheme } from './use-color-scheme';
 export function useTheme() {
-  const scheme = useColorScheme();
-  const theme = scheme === 'dark' ? 'dark' : 'light';
-
-  return Colors[theme];
+  return useColorScheme() === 'dark' ? { text: '#F4F5F0', background: '#17211D', tint: '#8BC4A5' } : { text: ink, background: '#FFFDF8', tint: green };
 }

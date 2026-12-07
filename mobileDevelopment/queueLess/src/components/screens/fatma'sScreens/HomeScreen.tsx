@@ -21,6 +21,7 @@ type Props = {
   openBranch: (id: string) => void;
   query: string;
   setQuery: (value: string) => void;
+  userName: string;
 };
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -97,6 +98,7 @@ export default function HomeScreen({
   openBranch,
   query,
   setQuery,
+  userName,
 }: Props) {
   const vm = useHomeViewModel(); // back end: nearby branches (Google Places), GPS, unread alerts
   const hour = new Date().getHours();
@@ -108,7 +110,7 @@ export default function HomeScreen({
   return (
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <Header
-        title={`${greeting}, Fatma`}
+        title={`${greeting}, ${userName}`}
         subtitle={today}
         right={
           <IconButton
@@ -262,3 +264,6 @@ export default function HomeScreen({
     </ScrollView>
   );
 }
+
+
+

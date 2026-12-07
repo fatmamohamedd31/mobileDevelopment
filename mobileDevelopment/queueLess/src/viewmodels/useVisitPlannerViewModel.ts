@@ -6,14 +6,12 @@ import { AppError, toAppError } from '../errors/AppError';
 import { BRANCH_NAMES } from '../models/types'; 
 import type { PlannedVisit } from '../models/types'; 
   
-const isoLocal = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}
-${String(d.getDate()).padStart(2, '0')}`;
-  
+const isoLocal = (d: Date) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+
 export function useVisitPlannerViewModel() { 
   const { visits: repo, notifications, branches } = useRepos(); 
   const [branch, setBranch] = useState<string>(BRANCH_NAMES[0]); 
-  const [dateISO, setDateISO] = useState(() => { const d = new Date(); d.setDate(d.getDate() + 1); return 
-isoLocal(d); }); 
+  const [dateISO, setDateISO] = useState(() => { const d = new Date(); d.setDate(d.getDate() + 1); return isoLocal(d); }); 
   const [time, setTime] = useState('10:00 AM'); 
   const [visits, setVisits] = useState<PlannedVisit[]>([]); 
   const [errors, setErrors] = useState<ValidationResult['errors']>({}); 
@@ -48,8 +46,7 @@ toAppError(e).userMessage }); }
       const prefs = await notifications.getPreferences(); 
       let reminderWarning = ''; 
       if (prefs.visitReminders) { 
-        try { notificationId = await scheduleVisitReminder('Upcoming visit', `${branch} at ${time}. Check the 
-queue before you leave.`, at); } 
+        try { notificationId = await scheduleVisitReminder('Upcoming visit', `${branch} at ${time}. Check the queue before you leave.`, at); } 
         catch (e) { reminderWarning = ' (Reminder could not be set: ' + toAppError(e).userMessage + ')'; } 
       } 
       const d = new Date(`${dateISO}T00:00:00`); 
@@ -79,3 +76,4 @@ reload(); }
   return { branch, setBranch, dateISO, setDateISO, time, setTime, visits, errors, message, saving, save, remove, 
 estimateMin }; 
 }
+

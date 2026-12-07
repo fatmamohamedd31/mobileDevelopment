@@ -30,9 +30,7 @@ export class ProfileRepository implements IProfileRepository {
 
   async getProfile() {
     try {
-      // There is no sign-in screen in this phase, so the profile is local and has defaults.
-      return { name: (await this.get('name')) ?? 'Salma', email: (await this.get('email')) ??
-'salma@example.com' };
+      return { name: (await this.get('name')) ?? '', email: (await this.get('email')) ?? '' };
     } catch (e) { throw new AppError('DATABASE', e); }
   }
 
@@ -125,3 +123,4 @@ export class ProfileRepository implements IProfileRepository {
       } catch (e) { throw new AppError('DATABASE', e); }
     }
 }
+

@@ -5,12 +5,15 @@ import { ensureNotificationPermission } from '../services/notificationService';
 import { toAppError } from '../errors/AppError';
 import { computeVisitStats } from '../utils/visitStats';
 import { validateProfile } from '../utils/profileValidation';
+import { updateAuthProfile } from '../services/supabaseService';
+import { useAuth } from '../context/AuthProvider';
 import type { Favourite, ProfilePrefs, Visit } from '../models/types';
 
 const DEFAULTS: ProfilePrefs = { alerts: true, bestTime: true, reminders: false };
 
 export function useProfileViewModel(onLoggedOut?: () => void) {
   const { profile: repo, visitLog } = useRepos();
+  const { session, logout: clearAuth } = useAuth();
 
   // useState: values the screen shows. When one changes, the screen is drawn again.
   const [who, setWho] = useState({ name: '', email: '' });
@@ -24,8 +27,10 @@ export function useProfileViewModel(onLoggedOut?: () => void) {
     setLoading(true);
     try {
       // Promise.all runs the four database reads at the same time, so the screen loads faster.
-      const [w, p, f, v] = await Promise.all([repo.getProfile(), repo.getPrefs(), repo.listFavourites(), visitLog.list()]);
-      setWho(w);
+      const [stored, p, f, v] = await Promise.all([repo.getProfile(), repo.getPrefs(), repo.listFavourites(), visitLog.list()]);
+      const accountName = typeof session?.user.user_metadata?.full_name === 'string' ? session.user.user_metadata.full_name.trim() : '';
+      const email = session?.user.email ?? stored.email;
+      setWho({ name: accountName || email.split('@')[0] || 'QueueLess user', email });
       setPrefs(p);
       setFavourites(f);
       setVisits(v);
@@ -35,7 +40,7 @@ export function useProfileViewModel(onLoggedOut?: () => void) {
     } finally {
       setLoading(false);
     }
-  }, [repo, visitLog]);
+  }, [repo, visitLog, session]);
   // Runs once when the screen opens.
   useEffect(() => {
     load();
@@ -81,6 +86,7 @@ export function useProfileViewModel(onLoggedOut?: () => void) {
       const check = validateProfile(name, email);
       if (!check.ok) return check.error;
       try {
+        await updateAuthProfile(check.name, check.email);
         await repo.setProfile(check.name, check.email);
         setWho({ name: check.name, email: check.email });
         return null;
@@ -104,9 +110,10 @@ export function useProfileViewModel(onLoggedOut?: () => void) {
     }
   }, [repo, visitLog, load]);
 
-  /** No sign-in screen exists yet: logging out clears the local profile data and leaves the screen. */
+  /** Log out of Supabase and clear this device's profile preferences. */
   const logOut = useCallback(async () => {
     try {
+      await clearAuth();
       await repo.clearSession();
       setPrefs(DEFAULTS);
       setFavourites([]);
@@ -114,7 +121,13 @@ export function useProfileViewModel(onLoggedOut?: () => void) {
     } catch (e) {
       setError(toAppError(e).userMessage);
     }
-  }, [repo, onLoggedOut]);
+  }, [repo, onLoggedOut, clearAuth]);
 
   return { who, prefs, favourites, stats, error, loading, togglePref, removeFavourite, saveProfile, deleteMyData, logOut, refresh: load };
 }
+
+
+
+
+
+

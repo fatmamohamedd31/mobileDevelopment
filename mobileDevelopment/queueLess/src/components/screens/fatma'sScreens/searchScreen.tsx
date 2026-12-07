@@ -26,6 +26,7 @@ type Props = {
   category: string;
   setCategory: (value: string) => void;
   openBranch: (id: string) => void;
+  onBack: () => void;
 };
 
 // value = what is stored in `category` (the same values Home sends), label = what the chip shows.
@@ -46,6 +47,7 @@ export default function SearchScreen({
   category,
   setCategory,
   openBranch,
+  onBack,
 }: Props) {
   const [filtersVisible, setFiltersVisible] = useState(false);
   // back end: Google Places results + debounced, sanitised search + filtering (see useSearchViewModel)
@@ -57,6 +59,15 @@ export default function SearchScreen({
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel="Back to home"
+        onPress={onBack}
+        style={localStyles.backButton}
+      >
+        <Ionicons name="arrow-back" size={20} color={ink} />
+        <Text style={localStyles.backLabel}>Back</Text>
+      </TouchableOpacity>
       <Header title="Find a service" subtitle="A BETTER VISIT STARTS HERE" />
 
       <SearchBox
@@ -232,6 +243,8 @@ export default function SearchScreen({
 }
 
 const localStyles = StyleSheet.create({
+  backButton: { alignSelf: 'flex-start', minWidth: 76, height: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 10, marginBottom: 8, borderRadius: 13, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E9EDE6' },
+  backLabel: { color: ink, fontSize: 13, fontWeight: '600' },
   recentBlock: { marginBottom: 14 },
   recentHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
   recentTitle: { color: ink, fontSize: 11, fontWeight: '700' },
@@ -271,3 +284,5 @@ const localStyles = StyleSheet.create({
   sortOptionText: { color: '#85928B', fontSize: 8 },
   activeSortText: { color: green, fontWeight: '700' },
 });
+
+

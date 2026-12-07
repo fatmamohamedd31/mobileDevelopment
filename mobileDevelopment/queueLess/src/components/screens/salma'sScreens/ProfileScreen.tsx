@@ -114,6 +114,7 @@ export default function ProfileScreen({ onLoggedOut }: { onLoggedOut?: () => voi
   // useState keeps the chosen demo place; the value is also saved on the phone (demoMode.ts), so Check in and Home read it when they open.
   // Which Account sheet is open (null = none).
   const [sheet, setSheet] = useState<SheetKind | null>(null);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const [demoPlace, setPlace] = useState<DemoPlace>(getDemoPlace);
   const pickDemoPlace = useCallback((label: string) => {
@@ -123,22 +124,16 @@ export default function ProfileScreen({ onLoggedOut }: { onLoggedOut?: () => voi
     setPlace(choice.value);
   }, []);
 
-  // useCallback keeps the same function between redraws unless vm.logOut changes.
-  const logOut = useCallback(
-    () =>
-      Alert.alert('Log out', 'Are you sure you want to log out?', [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Log out',
-          style: 'destructive',
-          onPress: () => {
-            warningFeedback(); // a warning buzz because logging out clears my local data
-            vm.logOut();
-          },
-        },
-      ]),
-    [vm.logOut],
-  );
+  const logOut = useCallback(async () => {
+    if (loggingOut) return;
+    warningFeedback();
+    setLoggingOut(true);
+    try {
+      await vm.logOut();
+    } finally {
+      setLoggingOut(false);
+    }
+  }, [loggingOut, vm.logOut]);
 
   return (
     <View style={s.page}>
@@ -244,7 +239,7 @@ export default function ProfileScreen({ onLoggedOut }: { onLoggedOut?: () => voi
             ))}
           </Card>
           <View style={{ marginTop: 14 }}>
-            <Button label="Log out" icon="log-out-outline" variant="danger" onPress={logOut} />
+            <Button label={loggingOut ? "Logging out…" : "Log out"} icon="log-out-outline" variant="danger" onPress={logOut} disabled={loggingOut} />
           </View>
         </Section>
       </ScrollView>
@@ -280,3 +275,5 @@ const s = StyleSheet.create({
   bar: { width: 18, borderTopLeftRadius: 6, borderTopRightRadius: 6 },
   barLabel: { marginTop: 4, color: muted, fontSize: 10 },
 });
+
+

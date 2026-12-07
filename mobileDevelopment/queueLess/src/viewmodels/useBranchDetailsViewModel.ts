@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Linking, Share } from 'react-native';
 import { useRepos } from '../context/AppProvider';
-import { getCoordinatesOrDefault } from '../services/locationService.ts';
+import { getCoordinatesOrDefault } from '../services/locationService';
 import { findBestSlot, peopleAhead } from '../utils/queueAnalytics';
 import { walkingMinutes } from '../utils/geo';
 import { AppError, toAppError } from '../errors/AppError';
@@ -19,7 +19,7 @@ export function useBranchDetailsViewModel(branchId: string | null) {
  (async () => {
  try {
  const b = await repo.getById(branchId);
- if (!b) throw new AppError('This branch is no longer available.');
+ if (!b) throw new AppError('UNKNOWN', undefined, 'This branch is no longer available.');
  const dayIndex = (new Date().getDay() + 6) % 7;
  if (!alive) return;
  setBranch(b); setSlots(repo.slotsFor(b.id, dayIndex));
@@ -48,3 +48,4 @@ ${branch.address}` }); }
  return { branch, slots, best, walkMin, people: branch ? peopleAhead(branch.waitMin) : 0, loading, error, share,
 openDirections };
 }
+
