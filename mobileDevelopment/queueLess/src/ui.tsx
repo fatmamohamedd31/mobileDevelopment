@@ -11,7 +11,11 @@ export type Screen =
   | 'trends'
   | 'bestTime'
   | 'planner'
-  | 'notifications';
+  | 'notifications'
+  | 'checkIn'
+  | 'history'
+  | 'profile';
+
 const ink = '#172D2A';
 const muted = '#75817C';
 const green = '#1D6B59';
@@ -47,24 +51,24 @@ function BranchCard({ branch, onPress }: { branch: typeof branches[number]; onPr
 }
 
 function BottomNav({ active, onSelect }: { active: Screen; onSelect: (s: Screen) => void }) {
-  const activeTab: Screen =
-    active === 'queue' ||
-    active === 'compare' ||
-    active === 'trends' ||
-    active === 'bestTime' ||
-    active === 'planner' ||
-    active === 'notifications'
-      ? 'home'
-      : active;
   const items: { id: Screen; icon: keyof typeof Ionicons.glyphMap; label: string }[] = [
-    { id: 'home', icon: 'home-outline', label: 'Home' }, { id: 'search', icon: 'search-outline', label: 'Explore' }, { id: 'branch', icon: 'map-outline', label: 'Branch' },
+    { id: 'home', icon: 'home-outline', label: 'Home' },
+    { id: 'search', icon: 'search-outline', label: 'Explore' },
+    { id: 'branch', icon: 'map-outline', label: 'Branch' },
+    // To give Profile its own tab, uncomment the next line:
+    // { id: 'profile', icon: 'person-outline', label: 'Profile' },
   ];
+
+  // Any screen that is not a tab (queue, compare, trends, bestTime, planner,
+  // notifications, checkIn, history, profile, ...) highlights the Home tab.
+  const activeTab: Screen = items.some(item => item.id === active) ? active : 'home';
+
   return <View style={styles.bottomNav}>{items.map(item => <TouchableOpacity key={item.id} onPress={() => onSelect(item.id)} style={styles.navItem}><Ionicons name={item.icon} size={21} color={activeTab === item.id ? green : '#9AA49F'} /><Text style={[styles.navLabel, activeTab === item.id && styles.navLabelActive]}>{item.label}</Text>{activeTab === item.id && <View style={styles.navMarker} />}</TouchableOpacity>)}</View>;
 }
 
-
 export { IconButton, Header, SearchBox, WaitPill, BranchCard, BottomNav };
 export { styles, ink, muted, green, pale, branches };
+
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#F6F7F2' }, content: { paddingHorizontal: 22, paddingTop: 15, paddingBottom: 28 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }, eyebrow: { color: '#87938D', fontSize: 10, letterSpacing: 1.5, fontWeight: '700', marginBottom: 6 }, pageTitle: { color: ink, fontSize: 23, letterSpacing: -0.6, fontWeight: '700' }, iconButton: { height: 42, width: 42, borderRadius: 15, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#EDF0E9' },

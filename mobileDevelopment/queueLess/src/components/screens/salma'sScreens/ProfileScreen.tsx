@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { memo, useCallback } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, Switch, Text, View } from 'react-native';
-import { Button, Card, Divider, ScreenHeader, Section, StatTile, type IconName } from '../../salmaUi';
+import { Button, Card, Divider, ScreenHeader, Section, StatTile, type IconName } from  './salmaUi';
 import { fmtDuration } from '../../../utils/format';
 import { useProfileViewModel } from '../../../viewmodels/useProfileViewModel';
 
@@ -94,7 +94,7 @@ export default function ProfileScreen({ onLoggedOut }: { onLoggedOut?: () => voi
   return (
     <View className="flex-1 bg-[#F8F7F2]">
       <ScreenHeader title="My activity" />
-      <ScrollView contentContainerClassName="px-4 pb-12" showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 48 }} showsVerticalScrollIndicator={false}>
         {vm.loading && <ActivityIndicator className="mt-4" />}
         {vm.error && (
            <View className="mt-4 rounded-2xl bg-[#F9EDE7] px-4 py-3">

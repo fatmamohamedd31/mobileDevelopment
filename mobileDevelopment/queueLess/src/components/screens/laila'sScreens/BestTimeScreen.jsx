@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import {
   SafeAreaView,
   ScrollView,
@@ -8,11 +8,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-
-type Props = {
-  goBack: () => void;
-  onPlanVisit?: () => void;
-};
+import { useBestTimeViewModel } from '../../../viewmodels/useBestTimeViewModel';
 
 const GREEN = '#16845B';
 const LIGHT_GREEN = '#E8F5EE';
@@ -22,48 +18,15 @@ const BORDER = '#E5EBE7';
 const WHITE = '#FFFFFF';
 const BG = '#F7FAF8';
 
-const BRANCHES = [
-  'Nasr City Branch',
-  'New Cairo Branch',
-  'Maadi Branch',
-  'Heliopolis Branch',
-];
-
-const DAYS = [
-  { label: 'Mon', date: 26 },
-  { label: 'Tue', date: 27 },
-  { label: 'Wed', date: 28 },
-  { label: 'Thu', date: 29 },
-  { label: 'Fri', date: 30 },
-  { label: 'Sat', date: 31 },
-  { label: 'Sun', date: 1 },
-];
-
-const SLOTS = [
-  { time: '9:00 AM', wait: 8, level: 'Low' },
-  { time: '10:00 AM', wait: 12, level: 'Low' },
-  { time: '11:00 AM', wait: 25, level: 'Medium' },
-  { time: '12:00 PM', wait: 38, level: 'High' },
-  { time: '1:00 PM', wait: 45, level: 'High' },
-  { time: '2:00 PM', wait: 20, level: 'Medium' },
-  { time: '3:00 PM', wait: 14, level: 'Low' },
-  { time: '4:00 PM', wait: 10, level: 'Low' },
-];
-
-export default function BestTimeScreen({
-  goBack,
-  onPlanVisit,
-}: Props) {
-  const [branch, setBranch] = useState(BRANCHES[0]);
-  const [selectedDay, setSelectedDay] = useState(0);
+export default function BestTimeScreen({ goBack, onPlanVisit }) {
+  // back end: modelled hourly forecast per branch/day and best-slot analytics (queueAnalytics.ts)
+  const vm = useBestTimeViewModel();
+  const { branch, setBranch } = vm;
+  const selectedDay = vm.dayIndex;
+  const setSelectedDay = vm.setDayIndex;
+  const bestSlot = vm.best ?? vm.slots[0];
+  const todayIndex = (new Date().getDay() + 6) % 7; // Monday = 0
   const [showBranches, setShowBranches] = useState(false);
-
-  const bestSlot = useMemo(
-    () => SLOTS.reduce((best, slot) =>
-      slot.wait < best.wait ? slot : best
-    ),
-    []
-  );
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -115,7 +78,7 @@ export default function BestTimeScreen({
 
         {showBranches && (
           <View style={styles.dropdown}>
-            {BRANCHES.map((item) => (
+            {vm.branches.map((item) => (
               <TouchableOpacity
                 key={item}
                 style={styles.dropdownItem}
@@ -132,20 +95,16 @@ export default function BestTimeScreen({
                 >
                   {item}
                 </Text>
-                {item === branch && (
-                  <Text style={styles.check}>✓</Text>
-                )}
+                {item === branch && <Text style={styles.check}>✓</Text>}
               </TouchableOpacity>
             ))}
           </View>
         )}
 
-        <Text style={[styles.sectionLabel, { marginTop: 24 }]}>
-          CHOOSE A DAY
-        </Text>
+        <Text style={[styles.sectionLabel, { marginTop: 24 }]}>CHOOSE A DAY</Text>
 
         <View style={styles.daysRow}>
-          {DAYS.map((day, index) => {
+          {vm.days.map((day, index) => {
             const active = selectedDay === index;
 
             return (
@@ -160,7 +119,7 @@ export default function BestTimeScreen({
                 <Text style={[styles.dayDate, active && styles.activeText]}>
                   {day.date}
                 </Text>
-                {index === 2 && <View style={styles.dayDot} />}
+                {index === todayIndex && <View style={styles.dayDot} />}
               </TouchableOpacity>
             );
           })}
@@ -172,15 +131,15 @@ export default function BestTimeScreen({
               <Text style={{ fontSize: 23 }}>✦</Text>
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.recommendationEyebrow}>
-                OUR RECOMMENDATION
-              </Text>
+              <Text style={styles.recommendationEyebrow}>OUR RECOMMENDATION</Text>
               <Text style={styles.recommendationTitle}>
                 Visit at {bestSlot.time}
               </Text>
             </View>
             <View style={styles.lowBadge}>
-              <Text style={styles.lowBadgeText}>Quiet</Text>
+              <Text style={styles.lowBadgeText}>
+                {bestSlot.level === 'Low' ? 'Quiet' : bestSlot.level}
+              </Text>
             </View>
           </View>
 
@@ -192,7 +151,7 @@ export default function BestTimeScreen({
             <View style={styles.dividerVertical} />
             <View style={{ flex: 1 }}>
               <Text style={styles.goodText}>✓ Less crowded</Text>
-              <Text style={styles.smallText}>Based on sample forecasts</Text>
+              <Text style={styles.smallText}>Based on modelled forecasts</Text>
             </View>
           </View>
         </View>
@@ -200,9 +159,7 @@ export default function BestTimeScreen({
         <View style={styles.sectionHeadingRow}>
           <View>
             <Text style={styles.sectionTitle}>Waiting time forecast</Text>
-            <Text style={styles.smallText}>
-              Estimated waits throughout the day
-            </Text>
+            <Text style={styles.smallText}>Estimated waits throughout the day</Text>
           </View>
           <View style={styles.forecastBadge}>
             <Text style={styles.forecastBadgeText}>FORECAST</Text>
@@ -211,7 +168,7 @@ export default function BestTimeScreen({
 
         <View style={styles.chartCard}>
           <View style={styles.chartArea}>
-            {SLOTS.map((slot) => {
+            {vm.slots.map((slot) => {
               const height = Math.max(14, (slot.wait / 45) * 112);
               const quiet = slot.wait <= 15;
 
@@ -222,10 +179,7 @@ export default function BestTimeScreen({
                     <View
                       style={[
                         styles.bar,
-                        {
-                          height,
-                          backgroundColor: quiet ? GREEN : '#F0B85A',
-                        },
+                        { height, backgroundColor: quiet ? GREEN : '#F0B85A' },
                       ]}
                     />
                   </View>
@@ -254,8 +208,8 @@ export default function BestTimeScreen({
           <View style={{ flex: 1 }}>
             <Text style={styles.tipTitle}>QueueLess tip</Text>
             <Text style={styles.tipText}>
-              Early mornings and late afternoons are usually quieter in this
-              sample forecast. Actual waiting times may change.
+              {vm.quietestDay.label} is the quietest day for this branch (about{' '}
+              {vm.quietestDay.avg} min on average). Actual waiting times may change.
             </Text>
           </View>
         </View>
@@ -263,6 +217,7 @@ export default function BestTimeScreen({
         <TouchableOpacity
           style={styles.primaryButton}
           onPress={onPlanVisit}
+          disabled={!onPlanVisit}
           activeOpacity={0.85}
         >
           <Text style={styles.primaryButtonText}>Plan My Visit</Text>
@@ -270,8 +225,8 @@ export default function BestTimeScreen({
         </TouchableOpacity>
 
         <Text style={styles.disclaimer}>
-          Demo predictions for UI testing only. Connect your queue data source
-          for live forecasts.
+          Forecasts are modelled from typical queue patterns; no live queue feed
+          is available for these branches.
         </Text>
       </ScrollView>
     </SafeAreaView>

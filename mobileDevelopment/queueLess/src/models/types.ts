@@ -34,8 +34,7 @@ export type Visit = {
   predictedWait: number; // minutes the model predicted at check-in 
   typicalWait: number;   // typical (average) wait for that branch and day 
 }; 
-export type NearbyBranch = { id: string; name: string; category: Category; distance: number }; // distance in 
-metres 
+export type NearbyBranch = { id: string; name: string; category: Category; distance: number }; // distance in Smetres 
 export type QueueReport = { id: string; branchId: string; queue: number; minutes: number; ago: string }; 
 export type Favourite = { id: string; name: string; category: Category }; 
 export type ProfilePrefs = { alerts: boolean; bestTime: boolean; reminders: boolean }; 

@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { memo, useCallback } from 'react';
 import { ActivityIndicator, FlatList, Modal, Pressable, Text, View } from 'react-native';
-import { Button, Card, Chip, Divider, ScreenHeader, WaitBadge } from '../../salmaUi';
+import { Button, Card, Chip, Divider, ScreenHeader, WaitBadge } from './salmaUi';
 import { fmtDate } from '../../../utils/format';
 import type { Visit } from '../../../models/types';
 import { formatPredictionError, predictionError, timeSaved, type VisitFilter } from '../../../utils/visitStats';
@@ -122,7 +122,7 @@ export default function VisitHistoryScreen() {
           ItemSeparatorComponent={Separator}
           ListHeaderComponent={<Filters value={vm.filter} onChange={onFilter} />}
           ListEmptyComponent={<Text className="py-10 text-center text-[#87918A]">No visits in this category yet.</Text>}
-          contentContainerClassName="px-4 pb-10"
+          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 40 }}
           initialNumToRender={8}
           windowSize={7}
        />

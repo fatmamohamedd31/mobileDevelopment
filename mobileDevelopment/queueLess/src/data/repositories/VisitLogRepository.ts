@@ -1,4 +1,4 @@
-import type { Db } from '../database';
+import type { Db } from '../migrations/database'; 
 import { AppError } from '../../errors/AppError';
 import { toISODateLocal } from '../../utils/checkIn';
 import type { Visit } from '../../models/types';

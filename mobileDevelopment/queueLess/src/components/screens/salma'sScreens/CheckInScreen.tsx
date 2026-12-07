@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { memo, useEffect, useState } from 'react';
+import React, { memo, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Switch, Text, View } from 'react-native';
-import { Button, Card, Chip, ScreenHeader, Section, TONE, waitTone, type IconName } from '../../salmaUi';
+import { Button, Card, Chip, ScreenHeader, Section, TONE, waitTone, type IconName } from './salmaUi';
 import { mmss } from '../../../utils/format';
 import type { NearbyBranch } from '../../../models/types';
 import { MAX_CHECKIN_DISTANCE_M, WAIT_OPTIONS, waitMinutes } from '../../../utils/checkIn';
@@ -38,24 +38,40 @@ const BranchOption = memo(function BranchOption({
   onPress: (id: string) => void;
 }) {
   const near = branch.distance <= MAX_DISTANCE_M;
-  const tone = { bg: near ? 'bg-[#E9F3EC]' : 'bg-[#F9EDE7]', text: near ? 'text-[#537653]' : 'text-[#A95F43]' };
+  const tone = { bg: near ? '#E9F3EC' : '#F9EDE7', text: near ? '#537653' : '#A95F43' };
   return (
      <Pressable
        disabled={locked}
        onPress={() => onPress(branch.id)}
-       className={`flex-row items-center rounded-2xl border p-4 ${selected ? 'border-[#537653] bg-[#E9F3EC]' : 'border-[#E5E4DC] bg-[#FFFDF8]'} ${locked && !selected ? 'opacity-40' : ''}`}
+       style={{
+         flexDirection: 'row',
+         alignItems: 'center',
+         borderRadius: 16,
+         borderWidth: 1,
+         borderColor: selected ? '#537653' : '#E5E4DC',
+         backgroundColor: selected ? '#E9F3EC' : '#FFFDF8',
+         padding: 16,
+         opacity: locked && !selected ? 0.4 : 1,
+       }}
      >
        <Ionicons
           name={selected ? 'radio-button-on' : 'radio-button-off'}
           size={22}
           color={selected ? '#537653' : '#87918A'}
        />
-       <View className="ml-3 flex-1">
-          <Text className="text-base font-bold text-[#25332B]">{branch.name}</Text>
-          <Text className="text-xs text-[#87918A]">{branch.category}</Text>
+       <View style={{ marginLeft: 12, flex: 1 }}>
+          <Text style={{ fontSize: 16, fontWeight: '700', color: '#25332B' }}>{branch.name}</Text>
+          <Text style={{ fontSize: 12, color: '#87918A' }}>{branch.category}</Text>
        </View>
-       <View className={`rounded-full px-3 py-1 ${tone.bg}`}>
-          <Text className={`text-xs font-bold ${tone.text}`}>
+       <View
+         style={{
+           borderRadius: 999,
+           paddingHorizontal: 12,
+           paddingVertical: 4,
+           backgroundColor: tone.bg,
+         }}
+       >
+          <Text style={{ fontSize: 12, fontWeight: '700', color: tone.text }}>
             {branch.distance} m · {near ? 'in range' : 'too far'}
           </Text>
        </View>
@@ -65,7 +81,17 @@ const BranchOption = memo(function BranchOption({
 
 /* ---------- queue-length stepper ---------- */
 const RoundButton = ({ icon, onPress }: { icon: IconName; onPress: () => void }) => (
-   <Pressable onPress={onPress} className="h-11 w-11 items-center justify-center rounded-full bg-[#537653] active:bg-[#3F6043]">
+   <Pressable
+     onPress={onPress}
+     style={{
+       height: 44,
+       width: 44,
+       alignItems: 'center',
+       justifyContent: 'center',
+       borderRadius: 999,
+       backgroundColor: '#537653',
+     }}
+   >
      <Ionicons name={icon} size={22} color="#FFFFFF" />
    </Pressable>
 );
@@ -94,7 +120,7 @@ export default function CheckInScreen() {
   return (
     <View className="flex-1 bg-[#F8F7F2]">
       <ScreenHeader title="Check in" subtitle="Help others by sharing the queue as it is right now" />
-      <ScrollView contentContainerClassName="px-4 pb-12" showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 48 }} showsVerticalScrollIndicator={false}>
         {vm.loading && <ActivityIndicator className="mt-4" />}
         {vm.notice && (
            <View className="mt-4 rounded-2xl bg-[#F9EDE7] px-4 py-3">

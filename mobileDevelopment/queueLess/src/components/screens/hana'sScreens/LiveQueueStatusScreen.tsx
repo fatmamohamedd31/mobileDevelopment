@@ -1,8 +1,8 @@
 import React from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { green, ink } from '../../ui';
-import { useLiveQueueViewModel } from '../../src/viewmodels/useLiveQueueViewModel';
+import { green, ink } from '../../../ui';
+import { useLiveQueueViewModel } from '../../../viewmodels/useLiveQueueViewModel';
 type Props = { goBack: () => void; branchId: string | null; goPlan: () => void };
 const LEVEL_COLOR = { Low: green, Medium: '#D7A35F', High: '#C0563F' } as const;
 const LEVEL_TEXT = { Low: 'MOVING WELL', Medium: 'MODERATE', High: 'BUSY' } as const;

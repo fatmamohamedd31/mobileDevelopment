@@ -1,4 +1,4 @@
-import type { Db } from '../database';
+import type { Db } from '../migrations/database'; 
 import { AppError } from '../../errors/AppError';
 import type { ActiveCheckIn } from '../../models/types';
 import type { StoredReport } from '../../utils/liveReports';
