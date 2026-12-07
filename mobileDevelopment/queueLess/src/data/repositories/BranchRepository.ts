@@ -24,10 +24,15 @@ const SEED: Branch[] = [
 ];
 export class BranchRepository implements IBranchRepository {
  private memory = new Map<string, Branch>(SEED.map(b => [b.id, b]));
+ // Same place + same category within 3 minutes: reuse the last Google answer, so switching tabs does not call Google every time (that caused HTTP 429).
+ private fresh = new Map<string, { at: number; branches: Branch[] }>();
  constructor(private db: Db) {}
  /** Google first -> SQLite cache -> seed. Never throws for connectivity problems. */
  async getNearby(center: Coordinates, category: Category | 'All' = 'All') {
  const wanted = category === 'All' ? CATEGORIES : [category];
+ const key = `${category}:${center.latitude.toFixed(3)}:${center.longitude.toFixed(3)}`;
+ const hit = this.fresh.get(key);
+ if (hit && Date.now() - hit.at < 3 * 60_000) return { branches: hit.branches };
  try {
  const batches = await Promise.all(wanted.map(async c => (await searchNearby(center, c)).map(p =>
 this.toBranch(p, c, center))));
@@ -35,6 +40,7 @@ this.toBranch(p, c, center))));
  if (!branches.length) return { branches: this.fallback(center, category), warning: 'No results from Google nearby. Showing sample branches.' };
  await this.saveCache(branches);
  branches.forEach(b => this.memory.set(b.id, b));
+ this.fresh.set(key, { at: Date.now(), branches });
  return { branches };
  } catch (e) {
  const err = toAppError(e);

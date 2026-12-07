@@ -9,7 +9,7 @@ import { AppState } from 'react-native';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { AppError, toAppError } from '../errors/AppError';
 import { fromRow, toRow, type CloudReports } from '../utils/cloudReports';
-import type { CloudTableName } from '../utils/cloudTables';
+import { uploadOptions, type CloudTableName } from '../utils/cloudTables';
 import type { StoredReport } from '../utils/liveReports';
 
 const TIMEOUT_MS = 5000;
@@ -56,73 +56,55 @@ async function ensureSession(): Promise<void> {
 
 export async function uploadReports(reports: StoredReport[]): Promise<void> {
   if (reports.length === 0) return;
-  const ctrl = new AbortController(); // lets me cancel the request if it takes too long
-  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
-  try {
-    await ensureSession();
-    // upsert on id + ignoreDuplicates: if the answer got lost and the phone sends the same report again, nothing is duplicated
-    const { error } = await getClient()
-      .from(TABLE)
-      .upsert(reports.map(toRow), { onConflict: 'id', ignoreDuplicates: true })
-      .abortSignal(ctrl.signal);
-    if (error) {
-      if (__DEV__) console.warn('Supabase said:', error.code, error.message);
-      throw new AppError('NETWORK', error);
-    }
-  } catch (e) {
-    throw toAppError(e, 'NETWORK');
-  } finally {
-    clearTimeout(timer);
-  }
+  // upsert on id + ignoreDuplicates: if the answer got lost and the phone sends the same report again, nothing is duplicated
+  await run((signal) => getClient().from(TABLE).upsert(reports.map(toRow), { onConflict: 'id', ignoreDuplicates: true }).abortSignal(signal));
 }
 
 export async function fetchReports(branchId: string, limit: number): Promise<StoredReport[]> {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
-  try {
-    await ensureSession();
-    const { data, error } = await getClient()
+  const data = await run<unknown[]>((signal) =>
+    getClient()
       .from(TABLE)
       .select('id, branch_id, queue, wait_min, created_at')
       .eq('branch_id', branchId)
       .order('created_at', { ascending: false })
       .limit(limit)
-      .abortSignal(ctrl.signal);
-    if (error) {
-      if (__DEV__) console.warn('Supabase said:', error.code, error.message);
-      throw new AppError('NETWORK', error);
-    }
-    return (data ?? []).map(fromRow).filter((r): r is StoredReport => r !== null);
-  } catch (e) {
-    throw toAppError(e, 'NETWORK');
-  } finally {
-    clearTimeout(timer);
-  }
+      .abortSignal(signal),
+  );
+  return (data ?? []).map((row) => fromRow(row as Parameters<typeof fromRow>[0])).filter((r): r is StoredReport => r !== null);
 }
 
 /* Private tables (Visit History and Favourites). Each row belongs to the signed-in user (RLS), so nobody else can read it. */
 async function run<T>(work: (signal: AbortSignal) => PromiseLike<{ data: T | null; error: { code?: string; message: string } | null }>): Promise<T | null> {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
-  try {
-    await ensureSession();
-    const { data, error } = await work(ctrl.signal);
-    if (error) {
-      if (__DEV__) console.warn('Supabase said:', error.code, error.message);
-      throw new AppError('NETWORK', error);
+  // Two tries at most: if Supabase says the saved login token ("JWT") has expired, refresh it once and try again.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const ctrl = new AbortController(); // lets me cancel the request if it takes too long
+    const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+    try {
+      await ensureSession();
+      const { data, error } = await work(ctrl.signal);
+      if (error) {
+        const expired = error.code === 'PGRST303' || /jwt expired/i.test(error.message);
+        if (expired && attempt === 0) {
+          const { error: refreshError } = await getClient().auth.refreshSession();
+          if (!refreshError) continue; // new token saved: try the same request once more
+        }
+        if (__DEV__) console.warn('Supabase said:', error.code, error.message);
+        throw new AppError('NETWORK', error);
+      }
+      return data;
+    } catch (e) {
+      throw toAppError(e, 'NETWORK');
+    } finally {
+      clearTimeout(timer);
     }
-    return data;
-  } catch (e) {
-    throw toAppError(e, 'NETWORK');
-  } finally {
-    clearTimeout(timer);
   }
+  throw new AppError('NETWORK');
 }
 
-/** Sends rows with upsert on id, so sending the same row twice never creates a duplicate. */
+/** Sends rows with upsert, so sending the same row twice never creates a duplicate (uploadOptions says how each table is matched). */
 export async function uploadRows(table: CloudTableName, rows: object[]): Promise<void> {
   if (rows.length === 0) return;
-  await run((signal) => getClient().from(table).upsert(rows, { onConflict: 'id', ignoreDuplicates: true }).abortSignal(signal));
+  await run((signal) => getClient().from(table).upsert(rows, uploadOptions(table)).abortSignal(signal));
 }
 
 /** Everything the signed-in user saved in this table (used to get the data back after a reinstall). */
@@ -133,6 +115,11 @@ export async function fetchRows(table: CloudTableName): Promise<Record<string, u
 
 export async function deleteRow(table: CloudTableName, id: string): Promise<void> {
   await run((signal) => getClient().from(table).delete().eq('id', id).abortSignal(signal));
+}
+
+/** Deletes all the rows of the signed-in user in this table. Row Level Security keeps other people's rows safe. */
+export async function deleteAll(table: CloudTableName): Promise<void> {
+  await run((signal) => getClient().from(table).delete().not('id', 'is', null).abortSignal(signal)); // delete() needs a filter; this one matches every row the user may see
 }
 
 /** The object the repository uses. */

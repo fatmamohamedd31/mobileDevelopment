@@ -4,6 +4,7 @@ import { useRepos } from '../context/AppProvider';
 import { ensureNotificationPermission } from '../services/notificationService';
 import { toAppError } from '../errors/AppError';
 import { computeVisitStats } from '../utils/visitStats';
+import { validateProfile } from '../utils/profileValidation';
 import type { Favourite, ProfilePrefs, Visit } from '../models/types';
 
 const DEFAULTS: ProfilePrefs = { alerts: true, bestTime: true, reminders: false };
@@ -74,6 +75,35 @@ export function useProfileViewModel(onLoggedOut?: () => void) {
     [favourites, repo],
   );
 
+  /** Edit profile: checks the text, saves it and updates the screen. Returns an error message, or null when it worked. */
+  const saveProfile = useCallback(
+    async (name: string, email: string): Promise<string | null> => {
+      const check = validateProfile(name, email);
+      if (!check.ok) return check.error;
+      try {
+        await repo.setProfile(check.name, check.email);
+        setWho({ name: check.name, email: check.email });
+        return null;
+      } catch (e) {
+        return toAppError(e).userMessage;
+      }
+    },
+    [repo],
+  );
+
+  /** Privacy & data: deletes my visits and favourites from the phone and from Supabase. Returns a message to show. */
+  const deleteMyData = useCallback(async (): Promise<string> => {
+    try {
+      const [visitsGone, favouritesGone] = await Promise.all([visitLog.deleteAllMine(), repo.deleteAllMine()]);
+      await load();
+      return visitsGone && favouritesGone
+        ? 'Your visits and favourites were deleted from this phone, and your cloud copies of everything were removed.'
+        : 'Deleted from this phone. The cloud copy could not be reached; it will be removed when you try again online.';
+    } catch (e) {
+      return toAppError(e).userMessage;
+    }
+  }, [repo, visitLog, load]);
+
   /** No sign-in screen exists yet: logging out clears the local profile data and leaves the screen. */
   const logOut = useCallback(async () => {
     try {
@@ -86,5 +116,5 @@ export function useProfileViewModel(onLoggedOut?: () => void) {
     }
   }, [repo, onLoggedOut]);
 
-  return { who, prefs, favourites, stats, error, loading, togglePref, removeFavourite, logOut, refresh: load };
+  return { who, prefs, favourites, stats, error, loading, togglePref, removeFavourite, saveProfile, deleteMyData, logOut, refresh: load };
 }

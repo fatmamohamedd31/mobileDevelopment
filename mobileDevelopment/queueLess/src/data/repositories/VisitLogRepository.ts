@@ -8,6 +8,7 @@ export interface IVisitLogRepository {
   list(): Promise<Visit[]>;
   add(v: Visit): Promise<void>;
   syncPending(): Promise<number>;
+  deleteAllMine(): Promise<boolean>;
 }
 
 type Row = {
@@ -82,6 +83,14 @@ export class VisitLogRepository implements IVisitLogRepository {
     } finally {
       this.syncing = false;
     }
+  }
+
+  /** Privacy: deletes my real visits from the phone and from Supabase (the sample visits stay). Returns false if the cloud copy could not be deleted (offline). */
+  async deleteAllMine(): Promise<boolean> {
+    try { await this.db.runAsync('DELETE FROM visit_log WHERE sample = 0'); }
+    catch (e) { throw new AppError('DATABASE', e); }
+    try { await this.cloud.removeAll('visit_log'); return true; }
+    catch { this.restored = true; return false; } // do not bring the visits back from the cloud in this session
   }
 
   /** New phone or reinstalled app: if there are no real visits on the phone, get the user's visits back from Supabase. */

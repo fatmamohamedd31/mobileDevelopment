@@ -147,6 +147,33 @@ export function useCheckInViewModel() {
   const branch = useMemo(() => branches.find((b) => b.id === branchId) ?? null, [branches, branchId]);
   const inRange = locationKnown && !!branch && isInRange(branch.distance); // the 200 m rule
 
+  /* Favourites: the ids of the branches saved in "Favourite branches" (Profile screen). Saved in SQLite and backed up to Supabase. */
+  const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    profile
+      .listFavourites()
+      .then((list) => setSavedIds(new Set(list.map((f) => f.id))))
+      .catch(() => {}); // the heart just stays empty if this fails
+  }, [profile]);
+  const isFavourite = !!branch && savedIds.has(branch.id);
+  /** Heart button: saves the selected branch as a favourite, or removes it if it is already saved. */
+  const toggleFavourite = useCallback(async () => {
+    if (!branch) return;
+    const saved = savedIds.has(branch.id);
+    try {
+      if (saved) await profile.removeFavourite(branch.id);
+      else await profile.addFavourite({ id: branch.id, name: branch.name, category: branch.category });
+      setSavedIds((prev) => {
+        const next = new Set(prev);
+        if (saved) next.delete(branch.id);
+        else next.add(branch.id);
+        return next;
+      });
+    } catch (e) {
+      setNotice(toAppError(e).userMessage);
+    }
+  }, [branch, savedIds, profile]);
+
   /** Check in: re-read the GPS (FR6), verify the distance, store the check-in, optional reminder. */
   const checkIn = useCallback(async () => {
     const target = places.find((p) => p.id === branchId);
@@ -294,6 +321,8 @@ export function useCheckInViewModel() {
     branchId,
     selectBranch: setBranchId,
     inRange,
+    isFavourite,
+    toggleFavourite,
     locationKnown,
     loading,
     notice,

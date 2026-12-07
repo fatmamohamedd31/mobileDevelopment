@@ -259,6 +259,21 @@ export default function CheckInScreen() {
           />
         )}
 
+        {/* Heart button: save this branch in "Favourite branches" on the Profile screen */}
+        {branch && (
+          <View style={{ marginTop: 14 }}>
+            <Button
+              label={vm.isFavourite ? 'Saved in favourites (tap to remove)' : 'Save to favourites'}
+              icon={vm.isFavourite ? 'heart' : 'heart-outline'}
+              variant="outline"
+              onPress={() => {
+                if (!vm.isFavourite) successFeedback(); // a short "done" vibration when a favourite is added
+                vm.toggleFavourite();
+              }}
+            />
+          </View>
+        )}
+
         {/* Phase 1: not checked in yet */}
         {phase === 'idle' && branch && (
           <View style={{ marginTop: 18, gap: 8 }}>
