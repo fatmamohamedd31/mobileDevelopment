@@ -1,11 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { memo, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { Button, Card, Chip, ScreenHeader, Section, TONE, colors, waitTone, type IconName } from './salmaUi';
 import { mmss } from '../../../utils/format';
 import type { NearbyBranch } from '../../../models/types';
 import { MAX_CHECKIN_DISTANCE_M, WAIT_OPTIONS, waitMinutes } from '../../../utils/checkIn';
-import { useCheckInViewModel } from '../../../viewmodels/useCheckInViewModel';
+import { useCheckInViewModel, type Videos } from '../../../viewmodels/useCheckInViewModel';
+import BranchMap from './BranchMap';
+import type { LatLng } from '../../../utils/maps';
 
 const MAX_DISTANCE_M = MAX_CHECKIN_DISTANCE_M; // FR6: check-in only when the user is near the branch (200 m)
 const { ink, muted, green, pale, errorBg, errorText } = colors;
@@ -47,7 +49,7 @@ const BranchOption = memo(function BranchOption({
     >
       <Ionicons name={selected ? 'radio-button-on' : 'radio-button-off'} size={22} color={selected ? green : muted} />
       <View style={{ marginLeft: 12, flex: 1 }}>
-        <Text style={s.optionName}>{branch.name}</Text>
+        <Text style={s.optionName} numberOfLines={1}>{branch.name}</Text>
         <Text style={s.optionMeta}>{branch.category}</Text>
       </View>
       <View style={[s.pill, { backgroundColor: tone.bg }]}>
@@ -75,6 +77,90 @@ const Stepper = memo(function Stepper({ value, onChange }: { value: number; onCh
         <Text style={s.small}>people ahead</Text>
       </View>
       <RoundButton icon="add" onPress={() => onChange(1)} />
+    </View>
+  );
+});
+
+/* ---------- YouTube videos to watch while waiting (YouTube Data API v3) ---------- */
+const WaitingVideos = memo(function WaitingVideos({
+  videos,
+  onPlay,
+  onRetry,
+}: {
+  videos: Videos;
+  onPlay: (id: string) => void;
+  onRetry: () => void;
+}) {
+  return (
+    <Section title="While you wait">
+      <Card style={{ gap: 12 }}>
+        {videos.status === 'loading' || videos.status === 'idle' ? (
+          <ActivityIndicator color={green} />
+        ) : videos.status === 'error' ? (
+          <View style={{ gap: 8 }}>
+            <Text style={[s.small, { color: errorText }]}>{videos.error ?? 'Videos are not available.'}</Text>
+            <Button label="Try again" variant="outline" icon="refresh" onPress={onRetry} />
+          </View>
+        ) : videos.items.length === 0 ? (
+          <Text style={s.small}>No videos found right now.</Text>
+        ) : (
+          videos.items.map((v) => (
+            <Pressable
+              key={v.id}
+              onPress={() => onPlay(v.id)}
+              accessibilityRole="link"
+              accessibilityLabel={`${v.title}, by ${v.channel}`}
+              accessibilityHint="Opens the video in YouTube"
+              style={({ pressed }) => [s.videoRow, pressed && { opacity: 0.6 }]}
+            >
+              {v.thumbnail ? (
+                <Image source={{ uri: v.thumbnail }} accessible={false} style={s.thumb} resizeMode="cover" />
+              ) : (
+                <View style={[s.thumb, { alignItems: 'center', justifyContent: 'center', backgroundColor: pale }]}>
+                  <Ionicons name="play" size={20} color={green} />
+                </View>
+              )}
+              <View style={{ marginLeft: 12, flex: 1 }}>
+                <Text style={s.label} numberOfLines={2}>{v.title}</Text>
+                <Text style={s.small} numberOfLines={1}>{v.channel}</Text>
+              </View>
+              <Ionicons name="open-outline" size={18} color={muted} />
+            </Pressable>
+          ))
+        )}
+      </Card>
+    </Section>
+  );
+});
+
+/* ---------- map of the selected branch (Google Maps + Google Routes walking time) ---------- */
+const MapCard = memo(function MapCard({
+  name,
+  branch,
+  user,
+  walkMinutes,
+  distance,
+  onOpen,
+}: {
+  name: string;
+  branch: LatLng;
+  user: LatLng | null;
+  walkMinutes: number | null;
+  distance: number;
+  onOpen: () => void;
+}) {
+  return (
+    <View style={{ marginTop: 18, gap: 10 }}>
+      <View style={s.mapBox}>
+        <BranchMap branch={branch} user={user} name={name} />
+      </View>
+      {walkMinutes ? (
+        <View accessible accessibilityLabel={`About ${walkMinutes} minutes on foot`} style={s.walkRow}>
+          <Ionicons name="walk-outline" size={18} color={green} />
+          <Text style={s.label}>About {walkMinutes} min walk · {distance >= 1000 ? `${(distance / 1000).toFixed(1)} km` : `${distance} m`} away</Text>
+        </View>
+      ) : null}
+      <Button label="Open in Google Maps" variant="outline" icon="navigate-outline" onPress={onOpen} />
     </View>
   );
 });
@@ -113,6 +199,17 @@ export default function CheckInScreen() {
           </View>
         </Section>
 
+        {vm.target && branch && (
+          <MapCard
+            name={branch.name}
+            branch={vm.target}
+            user={vm.user}
+            walkMinutes={vm.walkMinutes}
+            distance={branch.distance}
+            onOpen={vm.openMaps}
+          />
+        )}
+
         {phase === 'idle' && branch && (
           <View style={{ marginTop: 18, gap: 8 }}>
             <Button
@@ -136,6 +233,8 @@ export default function CheckInScreen() {
               <Text style={s.timer}>{mmss(elapsed)}</Text>
               <Text style={s.timerLabel}>at {branch?.name}</Text>
             </Card>
+
+            <WaitingVideos videos={vm.videos} onPlay={vm.playVideo} onRetry={vm.retryVideos} />
 
             <Section title="Report the queue">
               <Card style={{ gap: 18 }}>
@@ -225,9 +324,9 @@ const s = StyleSheet.create({
   errorBox: { marginTop: 10, borderRadius: 14, backgroundColor: errorBg, paddingHorizontal: 14, paddingVertical: 10 },
   errorText: { color: errorText, fontSize: 11 },
   option: { flexDirection: 'row', alignItems: 'center', borderRadius: 17, borderWidth: 1, padding: 14 },
-  optionName: { color: ink, fontSize: 13, fontWeight: '700' },
-  optionMeta: { color: muted, fontSize: 10, marginTop: 3 },
-  pill: { borderRadius: 9, paddingHorizontal: 10, paddingVertical: 5 },
+  optionName: { color: ink, fontSize: 13, fontWeight: '700', textAlign: 'left' }, // left-aligned so Arabic names do not jump to the right
+  optionMeta: { color: muted, fontSize: 10, marginTop: 3, textAlign: 'left' },
+  pill: { borderRadius: 9, paddingHorizontal: 10, paddingVertical: 5, marginLeft: 8 },
   pillText: { fontSize: 10, fontWeight: '700' },
   round: { height: 44, width: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: green },
   stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 32 },
@@ -241,5 +340,9 @@ const s = StyleSheet.create({
   timer: { color: '#FFFFFF', fontSize: 44, fontWeight: '700', marginVertical: 4, letterSpacing: -1 },
   doneTitle: { color: ink, fontSize: 17, fontWeight: '700' },
   reportRow: { flexDirection: 'row', alignItems: 'center' },
+  mapBox: { height: 190, overflow: 'hidden', borderRadius: 17, borderWidth: 1, borderColor: colors.line },
+  walkRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  videoRow: { flexDirection: 'row', alignItems: 'center', minHeight: 56 },
+  thumb: { height: 56, width: 96, borderRadius: 10, backgroundColor: pale },
   reportIcon: { height: 40, width: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20 },
 });
