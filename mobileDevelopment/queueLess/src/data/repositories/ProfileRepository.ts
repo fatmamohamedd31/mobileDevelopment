@@ -1,16 +1,18 @@
 import type { Db } from '../migrations/database'; 
 import { AppError } from '../../errors/AppError';
 import type { Favourite, ProfilePrefs } from '../../models/types';
-import { lazySupabaseTables, type CloudTables } from '../../utils/cloudTables';
+import { lazySupabaseTables, SHARED_SCREEN_TABLES, type CloudTables } from '../../utils/cloudTables';
 
 export interface IProfileRepository {
   getProfile(): Promise<{ name: string; email: string }>;
+  setProfile(name: string, email: string): Promise<void>;
   getPrefs(): Promise<ProfilePrefs>;
   setPref(key: keyof ProfilePrefs, value: boolean): Promise<void>;
   listFavourites(): Promise<Favourite[]>;
   addFavourite(f: Favourite): Promise<void>;
   removeFavourite(id: string): Promise<void>;
   syncPending(): Promise<number>;
+  deleteAllMine(): Promise<boolean>;
   clearSession(): Promise<void>;
 }
 
@@ -31,6 +33,14 @@ export class ProfileRepository implements IProfileRepository {
       // There is no sign-in screen in this phase, so the profile is local and has defaults.
       return { name: (await this.get('name')) ?? 'Salma', email: (await this.get('email')) ??
 'salma@example.com' };
+    } catch (e) { throw new AppError('DATABASE', e); }
+  }
+
+  /** Saves the name and email shown on the Profile screen (kept in the shared preferences table). */
+  async setProfile(name: string, email: string) {
+    try {
+      await this.db.runAsync('INSERT OR REPLACE INTO preferences (key, value) VALUES (?,?)', [KEY('name'), name]);
+      await this.db.runAsync('INSERT OR REPLACE INTO preferences (key, value) VALUES (?,?)', [KEY('email'), email]);
     } catch (e) { throw new AppError('DATABASE', e); }
   }
 
@@ -97,6 +107,15 @@ export class ProfileRepository implements IProfileRepository {
       this.syncing = false;
     }
   }
+
+    /** Privacy: deletes all favourites from the phone, and your cloud copies of favourites, planned visits, alerts, settings, searches and comparisons. Returns false if the cloud copy could not be deleted (offline). */
+    async deleteAllMine(): Promise<boolean> {
+      try { await this.db.runAsync('DELETE FROM favourites'); }
+      catch (e) { throw new AppError('DATABASE', e); }
+      // the cloud copies of favourites AND of what the other screens saved (planned visits, alerts, settings, searches, comparisons)
+      const results = await Promise.allSettled(['favourites' as const, ...SHARED_SCREEN_TABLES].map((t) => this.cloud.removeAll(t)));
+      return results.every((r) => r.status === 'fulfilled');
+    }
 
     /** Log out: forgets the local profile settings and favourites. Visit history is kept. */
     async clearSession() {

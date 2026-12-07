@@ -1,6 +1,6 @@
 import * as SQLite from 'expo-sqlite'; 
 import { AppError } from '../../errors/AppError'; 
-import { ACTIVITY_MIGRATION, SYNC_MIGRATION, SYNC_ACTIVITY_MIGRATION } from './activity'; 
+import { ACTIVITY_MIGRATION, SYNC_MIGRATION, SYNC_ACTIVITY_MIGRATION, SYNC_TEAM_MIGRATION } from './activity'; 
   
 export type Db = SQLite.SQLiteDatabase; 
 const MIGRATIONS: string[] = [ 
@@ -19,6 +19,7 @@ const MIGRATIONS: string[] = [
   ACTIVITY_MIGRATION, // migration 2 (Salma): visit_log, checkins, queue_reports, favourites 
   SYNC_MIGRATION, // migration 3 (Salma): queue_reports.synced for offline sync (Lab 6) 
   SYNC_ACTIVITY_MIGRATION, // migration 4 (Salma): visit_log.synced and favourites.synced 
+  SYNC_TEAM_MIGRATION, // migration 5 (Salma): synced flags for visits, notifications, preferences + recent_searches, saved_comparisons 
 ]; 
   
 /** Opens the DB and applies pending migrations using PRAGMA user_version. */ 

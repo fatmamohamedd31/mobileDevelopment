@@ -2,12 +2,15 @@
    Shows my stats from the visit log, weekday chart, notification switches, favourites and the log out button.
    Data and actions come from useProfileViewModel (SQLite: visit_log, favourites, preferences). */
 import { Ionicons } from '@expo/vector-icons';
-import { memo, useCallback } from 'react';
+import { memo, useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
-import { Button, Card, Divider, ScreenHeader, Section, StatTile, colors, type IconName } from './salmaUi';
+import { Button, Card, Chip, Divider, ScreenHeader, Section, StatTile, colors, type IconName } from './salmaUi';
 import { fmtDuration } from '../../../utils/format';
 import { useProfileViewModel } from '../../../viewmodels/useProfileViewModel';
 import { pressFeedback, tapFeedback, warningFeedback } from '../../../services/hapticsService';
+import { getDemoPlace, setDemoPlace } from '../../../services/demoMode';
+import { AccountSheet, type SheetKind } from './ProfileSheets';
+import type { DemoPlace } from '../../../config/demo';
 
 const { ink, muted, green, pale } = colors;
 
@@ -22,11 +25,17 @@ const PREF_ITEMS = [
 ] as const;
 type PrefKey = (typeof PREF_ITEMS)[number]['key']; // 'alerts' | 'bestTime' | 'reminders'
 
-const ACCOUNT_ITEMS: { icon: IconName; label: string }[] = [
-  { icon: 'person-outline', label: 'Edit profile' },
-  { icon: 'language-outline', label: 'Language' },
-  { icon: 'lock-closed-outline', label: 'Change password' },
-  { icon: 'shield-checkmark-outline', label: 'Privacy & data' },
+// Demo location choices: the chip label and the value that is saved.
+const DEMO_CHOICES: { label: string; value: DemoPlace }[] = [
+  { label: 'Real GPS', value: 'off' },
+  { label: 'Home (Nasr City)', value: 'home' },
+  { label: 'BUE (Shorouk)', value: 'bue' },
+];
+
+const ACCOUNT_ITEMS: { icon: IconName; label: string; kind: SheetKind }[] = [
+  { icon: 'person-outline', label: 'Edit profile', kind: 'profile' },
+  { icon: 'language-outline', label: 'Language', kind: 'language' },
+  { icon: 'shield-checkmark-outline', label: 'Privacy & data', kind: 'privacy' },
 ];
 
 // One row with a label and an on/off switch. memo: it is only redrawn when its own value changes.
@@ -59,9 +68,16 @@ const PrefRow = memo(function PrefRow({
   );
 });
 
-const AccountRow = memo(function AccountRow({ icon, label }: { icon: IconName; label: string }) {
+const AccountRow = memo(function AccountRow({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [s.accountRow, pressed && { opacity: 0.6 }]}>
+    <Pressable
+      onPress={() => {
+        tapFeedback();
+        onPress();
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => [s.accountRow, pressed && { opacity: 0.6 }]}>
       <Ionicons name={icon} size={20} color={green} />
       <Text style={[s.label, { marginLeft: 12, flex: 1, marginBottom: 0 }]}>{label}</Text>
       <Ionicons name="chevron-forward" size={16} color={muted} />
@@ -94,6 +110,18 @@ export default function ProfileScreen({ onLoggedOut }: { onLoggedOut?: () => voi
   // The ViewModel loads the stats from SQLite and saves the switches and favourites.
   const vm = useProfileViewModel(onLoggedOut);
   const { stats, prefs, favourites } = vm;
+
+  // useState keeps the chosen demo place; the value is also saved on the phone (demoMode.ts), so Check in and Home read it when they open.
+  // Which Account sheet is open (null = none).
+  const [sheet, setSheet] = useState<SheetKind | null>(null);
+
+  const [demoPlace, setPlace] = useState<DemoPlace>(getDemoPlace);
+  const pickDemoPlace = useCallback((label: string) => {
+    const choice = DEMO_CHOICES.find((c) => c.label === label);
+    if (!choice) return;
+    setDemoPlace(choice.value);
+    setPlace(choice.value);
+  }, []);
 
   // useCallback keeps the same function between redraws unless vm.logOut changes.
   const logOut = useCallback(
@@ -191,12 +219,27 @@ export default function ProfileScreen({ onLoggedOut }: { onLoggedOut?: () => voi
           </Card>
         </Section>
 
+        <Section title="Demo location (for testing and the presentation)">
+          <Card>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {DEMO_CHOICES.map((c) => (
+                <Chip key={c.value} label={c.label} active={demoPlace === c.value} onPress={pickDemoPlace} />
+              ))}
+            </View>
+            <Text style={[s.small, { marginTop: 10 }]}>
+              {demoPlace === 'off'
+                ? 'Using the real GPS of this device.'
+                : 'The location is simulated. The branches are real; you stand at the nearest one. Open Check in again to see it.'}
+            </Text>
+          </Card>
+        </Section>
+
         <Section title="Account">
           <Card style={{ paddingVertical: 4 }}>
             {ACCOUNT_ITEMS.map((item, i) => (
               <View key={item.label}>
                 {i > 0 && <Divider />}
-                <AccountRow icon={item.icon} label={item.label} />
+                <AccountRow icon={item.icon} label={item.label} onPress={() => setSheet(item.kind)} />
               </View>
             ))}
           </Card>
@@ -205,6 +248,16 @@ export default function ProfileScreen({ onLoggedOut }: { onLoggedOut?: () => voi
           </View>
         </Section>
       </ScrollView>
+
+      <AccountSheet
+        kind={sheet}
+        onClose={() => setSheet(null)}
+        who={vm.who}
+        visitCount={stats.visits}
+        favouriteCount={favourites.length}
+        onSave={vm.saveProfile}
+        onDelete={vm.deleteMyData}
+      />
     </View>
   );
 }

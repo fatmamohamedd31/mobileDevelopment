@@ -65,6 +65,24 @@ export default function SearchScreen({
         placeholder="Service, branch or area"
       />
 
+      {vm.recent.length > 0 && (
+        <View style={localStyles.recentBlock}>
+          <View style={localStyles.recentHeader}>
+            <Text style={localStyles.recentTitle}>Recent searches</Text>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Clear recent searches" onPress={vm.clearRecent}>
+              <Text style={localStyles.recentClear}>Clear</Text>
+            </TouchableOpacity>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            {vm.recent.map((item) => (
+              <TouchableOpacity key={item.id} accessibilityRole="button" onPress={() => setQuery(item.query)} style={styles.chip}>
+                <Text style={styles.chipText}>{item.query}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+      )}
+
       <View style={styles.filterHeader}>
         <Text style={styles.sectionTitle}>Explore nearby</Text>
         <TouchableOpacity
@@ -214,6 +232,10 @@ export default function SearchScreen({
 }
 
 const localStyles = StyleSheet.create({
+  recentBlock: { marginBottom: 14 },
+  recentHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  recentTitle: { color: ink, fontSize: 11, fontWeight: '700' },
+  recentClear: { color: green, fontSize: 10, fontWeight: '700' },
   filterPanel: {
     padding: 13,
     marginTop: -8,

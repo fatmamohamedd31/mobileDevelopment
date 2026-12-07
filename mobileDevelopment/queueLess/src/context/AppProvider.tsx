@@ -7,6 +7,8 @@ import { VisitRepository, IVisitRepository } from '../data/repositories/VisitRep
 import { CheckInRepository, ICheckInRepository } from '../data/repositories/CheckInRepository';
 import { VisitLogRepository, IVisitLogRepository } from '../data/repositories/VisitLogRepository';
 import { ProfileRepository, IProfileRepository } from '../data/repositories/ProfileRepository';
+import { RecentSearchRepository, IRecentSearchRepository } from '../data/repositories/RecentSearchRepository';
+import { SavedComparisonRepository, ISavedComparisonRepository } from '../data/repositories/SavedComparisonRepository';
 import { toAppError } from '../errors/AppError';
 type Repos = {
  branches: IBranchRepository;
@@ -15,6 +17,8 @@ type Repos = {
  checkIns: ICheckInRepository; // Check-in screen
  visitLog: IVisitLogRepository; // Visit History and Profile screens
  profile: IProfileRepository; // Profile screen
+ recentSearches: IRecentSearchRepository; // Search screen (recent searches)
+ savedComparisons: ISavedComparisonRepository; // Comparison screen (saved comparisons)
 };
 const Ctx = createContext<Repos | null>(null);
 /** Composition root: opens SQLite once and injects repositories into every ViewModel. */
@@ -31,6 +35,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
  checkIns: new CheckInRepository(db),
  visitLog: new VisitLogRepository(db),
  profile: new ProfileRepository(db),
+ recentSearches: new RecentSearchRepository(db),
+ savedComparisons: new SavedComparisonRepository(db),
  }))
  .catch(e => alive && setError(toAppError(e, 'DATABASE').userMessage));
  return () => { alive = false; };

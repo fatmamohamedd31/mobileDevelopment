@@ -29,6 +29,7 @@ style={s.locationText}>Around Zamalek, Cairo</Text><Ionicons name="chevron-down"
 style={s.recommendTitle}>{vm.pick ? `${vm.pick.name} is quickest nearby` : 'Finding the quickest branch…'}</Text><Text style={s.recommendCopy}>{vm.savedMin > 0
  ? 'Save about ' + vm.savedMin + ' minutes compared with the next branch.'
  : 'Waits are similar across nearby branches.'}</Text></View></View>
+ {vm.pick && vm.sorted.length > 1 && <View style={s.saveRow}><TouchableOpacity accessibilityRole="button" accessibilityLabel="Save this comparison" style={s.saveButton} onPress={vm.saveComparison}><Ionicons name="bookmark-outline" size={15} color={green} /><Text style={s.saveText}>Save this comparison</Text></TouchableOpacity><Text style={s.saveInfo}>{vm.saveMessage ?? (vm.savedCount > 0 ? vm.savedCount + ' saved so far' : '')}</Text></View>}
  <View style={s.tableHeader}><Text style={s.tableTitle}>{vm.sorted.length} branches
 nearby</Text><TouchableOpacity style={s.sort} onPress={vm.toggleSort}><Text style={s.sortText}>{vm.sortByWait ?
 'Shortest wait' : 'Nearest'}</Text><Ionicons name="swap-vertical" size={13} color={green}
@@ -57,6 +58,7 @@ style={s.metricLabel}>TODAY</Text></View></View>
  </ScrollView>;
 }
 const s = StyleSheet.create({
+ saveRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: -9, marginBottom: 16 }, saveButton: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#EAF3EC', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 9 }, saveText: { color: green, fontSize: 10, fontWeight: '700' }, saveInfo: { color: '#78867F', fontSize: 9 },
  page: { flex: 1, backgroundColor: '#F6F7F2' }, content: { padding: 22, paddingBottom: 32 }, top:
 { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 19 }, back: { width:
 42, height: 42, borderRadius: 15, backgroundColor: '#FFF', alignItems: 'center', justifyContent: 'center',

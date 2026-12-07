@@ -27,3 +27,16 @@ export const SYNC_MIGRATION = `
 export const SYNC_ACTIVITY_MIGRATION = `
    ALTER TABLE visit_log ADD COLUMN synced INTEGER NOT NULL DEFAULT 0;
    ALTER TABLE favourites ADD COLUMN synced INTEGER NOT NULL DEFAULT 0; `;
+
+
+// Migration 5 (Lab 6, offline sync for the other screens): planned visits, alerts and settings wait with synced = 0 until Supabase has them.
+// Two new small tables keep the recent searches (Search screen) and the saved comparisons (Comparison screen).
+export const SYNC_TEAM_MIGRATION = `
+   ALTER TABLE visits ADD COLUMN synced INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE notifications ADD COLUMN synced INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE preferences ADD COLUMN synced INTEGER NOT NULL DEFAULT 0;
+   CREATE TABLE IF NOT EXISTS recent_searches (
+     id TEXT PRIMARY KEY NOT NULL, query TEXT NOT NULL, searched_at INTEGER NOT NULL, synced INTEGER NOT NULL DEFAULT 0);
+   CREATE TABLE IF NOT EXISTS saved_comparisons (
+     id TEXT PRIMARY KEY NOT NULL, best_id TEXT NOT NULL, best_name TEXT NOT NULL, other_id TEXT NOT NULL, other_name TEXT NOT NULL,
+     saved_min INTEGER NOT NULL, saved_at INTEGER NOT NULL, synced INTEGER NOT NULL DEFAULT 0); `;
