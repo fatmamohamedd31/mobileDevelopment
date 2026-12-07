@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
-import { openDatabase } from '../data/database';
+import { openDatabase } from '../data/migrations/database';
 import { BranchRepository, IBranchRepository } from '../data/repositories/BranchRepository';
 import { NotificationRepository, INotificationRepository } from '../data/repositories/NotificationRepository';
 import { VisitRepository, IVisitRepository } from '../data/repositories/VisitRepository';
@@ -25,7 +25,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
  let alive = true;
  openDatabase()
  .then(db => alive && setRepos({
- branches: new BranchRepository(db),
+ branches: new BranchRepository(db) as unknown as IBranchRepository,
  visits: new VisitRepository(db),
  notifications: new NotificationRepository(db),
  checkIns: new CheckInRepository(db),

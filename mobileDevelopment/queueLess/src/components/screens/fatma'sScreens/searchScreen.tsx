@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import {
+  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,38 +12,33 @@ import {
   BranchCard,
   Header,
   SearchBox,
-  branches,
   green,
   ink,
   styles,
-} from '../../ui';
-
-type Category = 'All' | 'Banks' | 'Bank' | 'Clinics' | 'Clinic' | 'Government';
-type SortOrder = 'Recommended' | 'Shortest wait' | 'Nearest';
+} from '../../../ui';
+import { useSearchViewModel } from '../../../viewmodels/useSearchViewModel';
+import { toCardBranch } from '../../../utils/uiAdapter';
+import type { SortOrder } from '../../../models/types';
 
 type Props = {
   query: string;
   setQuery: (value: string) => void;
   category: string;
   setCategory: (value: string) => void;
-  openBranch: () => void;
+  openBranch: (id: string) => void;
 };
 
-const categories: Category[] = ['All', 'Banks', 'Clinics', 'Government'];
+// value = what is stored in `category` (the same values Home sends), label = what the chip shows.
+// Using the same values on both screens keeps the right chip highlighted after tapping a Home category.
+const CATEGORIES = [
+  { value: 'All', label: 'All' },
+  { value: 'Bank', label: 'Banks' },
+  { value: 'Clinic', label: 'Clinics' },
+  { value: 'Government', label: 'Government' },
+];
+const DISTANCE_OPTIONS = [5, 10, 25];
+const WAIT_OPTIONS = [15, 30, 60];
 const sortOptions: SortOrder[] = ['Recommended', 'Shortest wait', 'Nearest'];
-
-function matchesCategory(branchCategory: string, selected: Category) {
-  if (selected === 'All') return true;
-  const categoryName = branchCategory.split(' ·')[0].toLowerCase();
-  const normalizedSelection = {
-    Banks: 'bank',
-    Bank: 'bank',
-    Clinics: 'clinic',
-    Clinic: 'clinic',
-    Government: 'government',
-  }[selected];
-  return categoryName === normalizedSelection;
-}
 
 export default function SearchScreen({
   query,
@@ -52,51 +48,17 @@ export default function SearchScreen({
   openBranch,
 }: Props) {
   const [filtersVisible, setFiltersVisible] = useState(false);
-  const [distanceLimit, setDistanceLimit] = useState(5);
-  const [waitLimit, setWaitLimit] = useState(30);
-  const [sortOrder, setSortOrder] = useState<SortOrder>('Recommended');
-
-  const results = useMemo(() => {
-    const matchingBranches = branches.filter((branch) => {
-      const matchesText = `${branch.name} ${branch.category}`
-        .toLowerCase()
-        .includes(query.trim().toLowerCase());
-      const matchesType = matchesCategory(branch.category, category as Category);
-      const distance = Number.parseFloat(branch.distance);
-      const wait = Number.parseInt(branch.wait, 10);
-
-      return (
-        matchesText &&
-        matchesType &&
-        distance <= distanceLimit &&
-        wait <= waitLimit
-      );
-    });
-
-    if (sortOrder === 'Shortest wait') {
-      return matchingBranches.sort(
-        (a, b) => Number.parseInt(a.wait, 10) - Number.parseInt(b.wait, 10),
-      );
-    }
-
-    if (sortOrder === 'Nearest') {
-      return matchingBranches.sort(
-        (a, b) => Number.parseFloat(a.distance) - Number.parseFloat(b.distance),
-      );
-    }
-
-    return matchingBranches;
-  }, [category, distanceLimit, query, sortOrder, waitLimit]);
+  // back end: Google Places results + debounced, sanitised search + filtering (see useSearchViewModel)
+  const vm = useSearchViewModel(query, category);
+  const { results, distanceLimit, setDistanceLimit, waitLimit, setWaitLimit, sortOrder, setSortOrder } = vm;
 
   return (
     <ScrollView
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      <Header
-        title="Find a service"
-        subtitle="A BETTER VISIT STARTS HERE"
-      />
+      <Header title="Find a service" subtitle="A BETTER VISIT STARTS HERE" />
+
       <SearchBox
         value={query}
         onChange={setQuery}
@@ -114,7 +76,7 @@ export default function SearchScreen({
           <Ionicons name="options-outline" size={17} color={green} />
           <Text style={styles.filterText}>Filters</Text>
           <View style={styles.filterBadge}>
-            <Text style={styles.filterBadgeText}>2</Text>
+            <Text style={styles.filterBadgeText}>{vm.activeFilters}</Text>
           </View>
         </TouchableOpacity>
       </View>
@@ -124,22 +86,19 @@ export default function SearchScreen({
         showsHorizontalScrollIndicator={false}
         style={styles.chipScroll}
       >
-        {categories.map((item) => (
+        {CATEGORIES.map((item) => (
           <TouchableOpacity
-            key={item}
-            onPress={() => setCategory(item)}
-            style={[
-              styles.chip,
-              category === item && styles.chipActive,
-            ]}
+            key={item.value}
+            onPress={() => setCategory(item.value)}
+            style={[styles.chip, category === item.value && styles.chipActive]}
           >
             <Text
               style={[
                 styles.chipText,
-                category === item && styles.chipTextActive,
+                category === item.value && styles.chipTextActive,
               ]}
             >
-              {item}
+              {item.label}
             </Text>
           </TouchableOpacity>
         ))}
@@ -157,7 +116,7 @@ export default function SearchScreen({
         <View style={localStyles.filterPanel}>
           <Text style={localStyles.panelTitle}>Distance</Text>
           <View style={localStyles.optionRow}>
-            {[5, 10, 25].map((distance) => (
+            {DISTANCE_OPTIONS.map((distance) => (
               <TouchableOpacity
                 key={distance}
                 onPress={() => setDistanceLimit(distance)}
@@ -177,9 +136,10 @@ export default function SearchScreen({
               </TouchableOpacity>
             ))}
           </View>
+
           <Text style={localStyles.panelTitle}>Maximum wait</Text>
           <View style={localStyles.optionRow}>
-            {[15, 30, 60].map((wait) => (
+            {WAIT_OPTIONS.map((wait) => (
               <TouchableOpacity
                 key={wait}
                 onPress={() => setWaitLimit(wait)}
@@ -229,11 +189,18 @@ export default function SearchScreen({
         </View>
       </View>
 
+      {!!vm.warning && <Text style={styles.emptyCopy}>{vm.warning}</Text>}
+      {vm.loading && <ActivityIndicator color={green} style={{ marginVertical: 16 }} />}
+
       {results.map((branch) => (
-        <BranchCard key={branch.name} branch={branch} onPress={openBranch} />
+        <BranchCard
+          key={branch.id}
+          branch={toCardBranch(branch)}
+          onPress={() => openBranch(branch.id)}
+        />
       ))}
 
-      {results.length === 0 && (
+      {!vm.loading && results.length === 0 && (
         <View style={styles.empty}>
           <Ionicons name="search-outline" size={30} color="#91A59B" />
           <Text style={styles.emptyTitle}>No places found</Text>

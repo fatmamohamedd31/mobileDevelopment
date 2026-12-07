@@ -1,4 +1,4 @@
-import type { Db } from '../database'; 
+import type { Db } from '../migrations/database'; 
 import { AppError } from '../../errors/AppError'; 
 import type { PlannedVisit } from '../../models/types'; 
   
@@ -26,14 +26,12 @@ export class VisitRepository implements IVisitRepository {
   async add(v: PlannedVisit) { 
     try { 
       await this.db.runAsync( 
-        'INSERT INTO visits (id, branch_id, branch, date_iso, label, time, notification_id, created_at) VALUES 
-(?,?,?,?,?,?,?,?)', 
+        'INSERT INTO visits (id, branch_id, branch, date_iso, label, time, notification_id, created_at) VALUES (?,?,?,?,?,?,?,?)', 
         [v.id, v.branchId, v.branch, v.dateISO, v.label, v.time, v.notificationId, Date.now()]); 
-    } catch (e) { 
-      if (/UNIQUE/i.test(String((e as Error).message))) throw new AppError('VALIDATION', e, 'You already planned 
-this visit.'); 
+    } catch (e) {
+      if (/UNIQUE/i.test(String((e as Error).message))) throw new AppError('VALIDATION', e, 'You already planned this visit.');
       throw new AppError('DATABASE', e); 
-    } 
+    }
   } 
   
   async remove(id: string) { 

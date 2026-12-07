@@ -1,8 +1,8 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { green, ink } from '../../ui';
-import { useQueueTrendsViewModel } from '../../src/viewmodels/useQueueTrendsViewModel';
+import { green, ink } from '../../../ui';
+import { useQueueTrendsViewModel } from '../../../viewmodels/useQueueTrendsViewModel';
 type Props = { goBack: () => void; branchId: string | null };
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 export default function QueueTrendsScreen({ goBack, branchId }: Props) {
@@ -30,9 +30,8 @@ style={s.branchMeta}>Modelled queue pattern</Text></View><Ionicons name="chevron
 setPeriod(p)} style={[s.toggleItem, period === p && s.toggleSelected]}><Text style={[s.toggleText, period === p &&
 s.toggleTextSelected]}>{p}</Text></TouchableOpacity>)}</View>
  <View style={s.chartCard}><View style={s.chartTop}><View><Text style={s.chartTitle}>{period === 'Today' ?
-'Average wait by hour' : 'Average wait by day'}</Text><Text style={s.chartSub}>{period === 'Today' ? `Typical
-${DAY_NAMES[(new Date().getDay() + 6) % 7]} · modelled estimate` : 'This week · modelled
-estimate'}</Text></View><View style={s.average}><Text style={s.averageValue}>{vm.average} min</Text><Text
+'Average wait by hour' : 'Average wait by day'}</Text><Text style={s.chartSub}>{period === 'Today' ?
+`Typical ${DAY_NAMES[(new Date().getDay() + 6) % 7]} · modelled estimate` : 'This week · modelled estimate'}</Text></View><View style={s.average}><Text style={s.averageValue}>{vm.average} min</Text><Text
 style={s.averageLabel}>DAILY AVG.</Text></View></View>
  <View style={s.chartArea}><View style={s.axis}>{ticks.map((t) => <Text key={t}
 style={s.axisText}>{t}</Text>)}</View><View style={s.plot}>{ticks.slice(0, 4).map(n => <View key={n}

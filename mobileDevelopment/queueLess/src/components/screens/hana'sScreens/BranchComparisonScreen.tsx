@@ -1,8 +1,8 @@
 import React from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { green, ink } from '../../ui';
-import { useBranchComparisonViewModel } from '../../src/viewmodels/useBranchComparisonViewModel';
+import { green, ink } from '../../../ui';
+import { useBranchComparisonViewModel } from '../../../viewmodels/useBranchComparisonViewModel';
 type Props = { goBack: () => void; openQueue: (id: string) => void };
 const TINTS = [
  { tint: '#EAF3EC', color: green },
@@ -35,7 +35,7 @@ nearby</Text><TouchableOpacity style={s.sort} onPress={vm.toggleSort}><Text styl
 /></TouchableOpacity></View>
  {!!vm.error && <Text style={s.footnote}>{vm.error}</Text>}
  {vm.loading && <ActivityIndicator color={green} style={{ marginVertical: 16 }} />}
- {vm.sorted.map((b, i) => { const rec = b.id === vm.pick?.id; const t = TINTS[i % TINTS.length]; return
+ {vm.sorted.map((b, i) => { const rec = b.id === vm.pick?.id; const t = TINTS[i % TINTS.length]; return (
 <TouchableOpacity key={b.id} style={[s.card, rec && s.cardRecommended]} onPress={() => openQueue(b.id)}
 activeOpacity={0.8}>
  {rec && <View style={s.recommendedTag}><Ionicons name="checkmark-circle" size={13} color={green} /><Text
@@ -52,7 +52,7 @@ style={s.metricDivider} /><View style={s.metric}><Text style={s.hours}>{b.hours}
 style={s.metricLabel}>TODAY</Text></View></View>
  {rec && <View style={s.openLine}><View style={s.dot} /><Text style={s.openNow}>{b.openNow ? 'Open now' :
 'Closed'}</Text><Text style={s.openDetail}>· Shortest wait nearby</Text></View>}
- </TouchableOpacity>; })}
+ </TouchableOpacity>); })}
  <Text style={s.footnote}>Branches come from Google Places; wait times are modelled estimates.</Text>
  </ScrollView>;
 }

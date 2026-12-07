@@ -1,6 +1,6 @@
 import * as SQLite from 'expo-sqlite'; 
-import { AppError } from '../errors/AppError'; 
-import { ACTIVITY_MIGRATION } from './migrations/activity'; 
+import { AppError } from '../../errors/AppError'; 
+import { ACTIVITY_MIGRATION } from './activity'; 
   
 export type Db = SQLite.SQLiteDatabase; 
 const MIGRATIONS: string[] = [ 
