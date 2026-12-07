@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { directionsUrl, hasArabic, regionFor } from '../src/utils/maps';
+import { directionsUrl, formatDistance, hasArabic, regionFor } from '../src/utils/maps';
 
 test('E3 – Arabic place names are detected, English ones are kept', () => {
   assert.equal(hasArabic('عيادات الجامعة التخصصية'), true);
@@ -14,4 +14,10 @@ test('E3 – directions link points at the branch and the map region fits both p
   const r = regionFor(branch, { latitude: 30.06, longitude: 31.25 });
   assert.ok(r.latitudeDelta >= 0.006 && r.longitudeDelta >= 0.006);
   assert.ok(Math.abs(r.latitude - 30.055) < 1e-9);
+});
+
+test('E3 – distances are shown in metres below 1 km and in km above', () => {
+  assert.equal(formatDistance(850), '850 m');
+  assert.equal(formatDistance(1124), '1.1 km');
+  assert.equal(formatDistance(5900), '5.9 km');
 });

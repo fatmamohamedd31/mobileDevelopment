@@ -1,8 +1,12 @@
+/* Shared building blocks for my three screens (Check In, Visit History, Profile).
+   I reuse the team's colours and Header from ui.tsx so all screens look the same. */
 import { memo, type ComponentProps, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Header, green, ink, muted, pale } from '../../../ui'; // the team's shared colours and Header
+import { pressFeedback, tapFeedback } from '../../../services/hapticsService';
 
+// The list of valid Ionicons names, so TypeScript warns me if I type an icon that does not exist.
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
 const LINE = '#E9EDE6'; // same border colour as the team's cards
@@ -19,6 +23,7 @@ export const TONE: Record<Tone, { bg: string; text: string; icon: string }> = {
   coral: { bg: ERROR_BG, text: ERROR_TEXT, icon: ERROR_TEXT },
 };
 
+// Short waits are green, medium waits are amber, long waits are red.
 export const waitTone = (minutes: number): Tone =>
   minutes <= 15 ? 'sage' : minutes <= 30 ? 'saffron' : 'coral';
 
@@ -32,18 +37,21 @@ export function ScreenHeader({ title, subtitle }: { title: string; subtitle?: st
   );
 }
 
+// Props: "children" is whatever I put between <Card> and </Card>. "style" lets a screen add extra styling.
 export const Card = ({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) => (
   <View style={[s.card, style]}>{children}</View>
 );
 
 export const Section = ({ title, children }: { title: string; children: ReactNode }) => (
   <View style={s.section}>
+    {/* accessibilityRole="header" tells a screen reader (TalkBack / VoiceOver) that this is a heading */}
     <Text accessibilityRole="header" style={s.sectionTitle}>{title}</Text>
     {children}
   </View>
 );
 
 /* ---------- small pieces ---------- */
+// memo: React skips redrawing this chip when its props did not change, which keeps long lists fast.
 export const Chip = memo(function Chip({
   label,
   active,
@@ -55,7 +63,10 @@ export const Chip = memo(function Chip({
 }) {
   return (
     <Pressable
-      onPress={() => onPress(label)}
+      onPress={() => {
+        tapFeedback(); // small vibration so the user feels the choice
+        onPress(label);
+      }}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected: active }}
@@ -102,6 +113,7 @@ const BTN: Record<Variant, ViewStyle> = {
 };
 const BTN_TEXT: Record<Variant, string> = { solid: '#FFFFFF', outline: green, danger: ERROR_TEXT };
 
+// One button for all my screens. "variant" picks the look, "disabled" greys it out and blocks taps.
 export function Button({
   label,
   onPress,
@@ -117,7 +129,10 @@ export function Button({
 }) {
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => {
+        pressFeedback(); // light vibration on every button press
+        onPress();
+      }}
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={label}

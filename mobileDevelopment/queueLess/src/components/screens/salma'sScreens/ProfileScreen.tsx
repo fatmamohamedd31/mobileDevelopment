@@ -1,9 +1,13 @@
+/* Profile screen, "My activity" (my feature).
+   Shows my stats from the visit log, weekday chart, notification switches, favourites and the log out button.
+   Data and actions come from useProfileViewModel (SQLite: visit_log, favourites, preferences). */
 import { Ionicons } from '@expo/vector-icons';
 import { memo, useCallback } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { Button, Card, Divider, ScreenHeader, Section, StatTile, colors, type IconName } from './salmaUi';
 import { fmtDuration } from '../../../utils/format';
 import { useProfileViewModel } from '../../../viewmodels/useProfileViewModel';
+import { pressFeedback, tapFeedback, warningFeedback } from '../../../services/hapticsService';
 
 const { ink, muted, green, pale } = colors;
 
@@ -16,7 +20,7 @@ const PREF_ITEMS = [
   { key: 'bestTime', label: 'Best-time suggestions', hint: 'Weekly tips for my favourite branches' },
   { key: 'reminders', label: 'Check-in reminders', hint: 'Remind me to report the queue on arrival' },
 ] as const;
-type PrefKey = (typeof PREF_ITEMS)[number]['key'];
+type PrefKey = (typeof PREF_ITEMS)[number]['key']; // 'alerts' | 'bestTime' | 'reminders'
 
 const ACCOUNT_ITEMS: { icon: IconName; label: string }[] = [
   { icon: 'person-outline', label: 'Edit profile' },
@@ -25,6 +29,7 @@ const ACCOUNT_ITEMS: { icon: IconName; label: string }[] = [
   { icon: 'shield-checkmark-outline', label: 'Privacy & data' },
 ];
 
+// One row with a label and an on/off switch. memo: it is only redrawn when its own value changes.
 const PrefRow = memo(function PrefRow({
   item,
   value,
@@ -42,7 +47,11 @@ const PrefRow = memo(function PrefRow({
       </View>
       <Switch
         value={value}
-        onValueChange={() => onToggle(item.key)}
+        onValueChange={() => {
+          tapFeedback();
+          onToggle(item.key);
+        }}
+        accessibilityLabel={item.label}
         trackColor={{ false: '#E5E4DC', true: green }}
         thumbColor="#FFFFFF"
       />
@@ -52,7 +61,7 @@ const PrefRow = memo(function PrefRow({
 
 const AccountRow = memo(function AccountRow({ icon, label }: { icon: IconName; label: string }) {
   return (
-    <Pressable style={({ pressed }) => [s.accountRow, pressed && { opacity: 0.6 }]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [s.accountRow, pressed && { opacity: 0.6 }]}>
       <Ionicons name={icon} size={20} color={green} />
       <Text style={[s.label, { marginLeft: 12, flex: 1, marginBottom: 0 }]}>{label}</Text>
       <Ionicons name="chevron-forward" size={16} color={muted} />
@@ -60,8 +69,9 @@ const AccountRow = memo(function AccountRow({ icon, label }: { icon: IconName; l
   );
 });
 
+// Bar chart made from plain Views: each bar's height is its average wait compared to the biggest one.
 const WeeklyBars = memo(function WeeklyBars({ days }: { days: number[] }) {
-  const max = Math.max(...days, 1);
+  const max = Math.max(...days, 1); // at least 1, so we never divide by zero
   return (
     <View style={s.bars}>
       {WEEK_ORDER.map((d) => (
@@ -79,16 +89,25 @@ const WeeklyBars = memo(function WeeklyBars({ days }: { days: number[] }) {
   );
 });
 
+// "onLoggedOut" is an optional prop: the parent screen can pass a function to run after log out.
 export default function ProfileScreen({ onLoggedOut }: { onLoggedOut?: () => void }) {
-  // back end: stats from the visit log (SQLite), switches and favourites stored locally, OS permission on enable
+  // The ViewModel loads the stats from SQLite and saves the switches and favourites.
   const vm = useProfileViewModel(onLoggedOut);
   const { stats, prefs, favourites } = vm;
 
+  // useCallback keeps the same function between redraws unless vm.logOut changes.
   const logOut = useCallback(
     () =>
       Alert.alert('Log out', 'Are you sure you want to log out?', [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Log out', style: 'destructive', onPress: vm.logOut },
+        {
+          text: 'Log out',
+          style: 'destructive',
+          onPress: () => {
+            warningFeedback(); // a warning buzz because logging out clears my local data
+            vm.logOut();
+          },
+        },
       ]),
     [vm.logOut],
   );
@@ -154,7 +173,15 @@ export default function ProfileScreen({ onLoggedOut }: { onLoggedOut?: () => voi
                       <Text style={s.label}>{f.name}</Text>
                       <Text style={s.small}>{f.category}</Text>
                     </View>
-                    <Pressable onPress={() => vm.removeFavourite(f.id)} hitSlop={10}>
+                    <Pressable
+                      onPress={() => {
+                        pressFeedback();
+                        vm.removeFavourite(f.id);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remove ${f.name} from favourites`}
+                      hitSlop={10}
+                    >
                       <Ionicons name="close-circle-outline" size={22} color={muted} />
                     </Pressable>
                   </View>

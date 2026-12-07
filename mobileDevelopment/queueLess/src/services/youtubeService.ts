@@ -9,10 +9,12 @@ import { buildSearchUrl, parseSearchResults, watchUrl, type WaitingVideo } from 
 
 const TIMEOUT_MS = 10000;
 const CACHE_TTL_MS = 30 * 60 * 1000; // search.list costs 100 of the 10,000 daily quota units, so remember answers
-const cache = new Map<string, { at: number; videos: WaitingVideo[] }>();
+const cache = new Map<string, { at: number; videos: WaitingVideo[] }>(); // remembers answers while the app is open
 
+// Uses my own YouTube key if it is set, otherwise the team's Google key from .env
 export const getYouTubeKey = (): string => process.env.EXPO_PUBLIC_YOUTUBE_API_KEY || ENV.GOOGLE_MAPS_API_KEY;
 
+// Asks YouTube for a few short videos. Every problem is turned into an AppError the screen can show nicely.
 export async function searchWaitingVideos(query: string, fetchImpl: typeof fetch = fetch): Promise<WaitingVideo[]> {
   const key = getYouTubeKey();
   if (!key) throw new AppError('API_KEY_MISSING');
@@ -20,14 +22,14 @@ export async function searchWaitingVideos(query: string, fetchImpl: typeof fetch
   const hit = cache.get(query);
   if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.videos;
 
-  const ctrl = new AbortController();
+  const ctrl = new AbortController(); // lets me cancel the request if it takes too long
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   try {
     const res = await fetchImpl(buildSearchUrl(query, key), { signal: ctrl.signal });
     const body = await res.json().catch(() => null);
     if (!res.ok) {
       const reason = body?.error?.errors?.[0]?.reason ?? '';
-      console.warn('YouTube API said:', res.status, body?.error?.message ?? ''); // shows the real reason in the console
+      if (__DEV__) console.warn('YouTube API said:', res.status, body?.error?.message ?? ''); // dev only: shows the real reason in the console
       if (res.status === 429 || reason === 'quotaExceeded' || reason === 'rateLimitExceeded') throw new AppError('QUOTA', body);
       if (res.status === 400 || res.status === 401 || res.status === 403) throw new AppError('API_KEY_MISSING', body);
       throw new AppError('NETWORK', `HTTP ${res.status}`, body);
@@ -38,10 +40,11 @@ export async function searchWaitingVideos(query: string, fetchImpl: typeof fetch
   } catch (e) {
     throw toAppError(e);
   } finally {
-    clearTimeout(timer);
+    clearTimeout(timer); // always stop the timer, success or error
   }
 }
 
+// Opens the video in the YouTube app (or the browser) - one app talking to another app.
 export async function openVideo(id: string): Promise<void> {
   try {
     await Linking.openURL(watchUrl(id));
