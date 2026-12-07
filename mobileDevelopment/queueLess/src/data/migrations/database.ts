@@ -1,6 +1,6 @@
 import * as SQLite from 'expo-sqlite'; 
 import { AppError } from '../../errors/AppError'; 
-import { ACTIVITY_MIGRATION } from './activity'; 
+import { ACTIVITY_MIGRATION, SYNC_MIGRATION, SYNC_ACTIVITY_MIGRATION } from './activity'; 
   
 export type Db = SQLite.SQLiteDatabase; 
 const MIGRATIONS: string[] = [ 
@@ -17,6 +17,8 @@ const MIGRATIONS: string[] = [
    CREATE TABLE IF NOT EXISTS branch_cache ( 
      id TEXT PRIMARY KEY NOT NULL, json TEXT NOT NULL, cached_at INTEGER NOT NULL);`, 
   ACTIVITY_MIGRATION, // migration 2 (Salma): visit_log, checkins, queue_reports, favourites 
+  SYNC_MIGRATION, // migration 3 (Salma): queue_reports.synced for offline sync (Lab 6) 
+  SYNC_ACTIVITY_MIGRATION, // migration 4 (Salma): visit_log.synced and favourites.synced 
 ]; 
   
 /** Opens the DB and applies pending migrations using PRAGMA user_version. */ 

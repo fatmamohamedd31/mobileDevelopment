@@ -2,6 +2,7 @@
    The screen only draws. This file holds the state and the logic: GPS, the 200 m rule, SQLite, videos and the map. */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Linking } from 'react-native';
+import NetInfo from '@react-native-community/netinfo';
 import { useRepos } from '../context/AppProvider';
 import { getCoordinatesOrDefault, getCurrentCoordinates } from '../services/locationService';
 import { scheduleIn, cancelReminder } from '../services/notificationService';
@@ -115,6 +116,22 @@ export function useCheckInViewModel() {
   useEffect(() => {
     refreshReports(branchId);
   }, [branchId, refreshReports]);
+
+  // Lab 6, Part 6: when the phone goes online (or the screen opens online), send the reports that waited while offline.
+  // NetInfo tells us about the connection; the effect cleanup removes the listener, so it never listens twice.
+  useEffect(() => {
+    const unsubscribe = NetInfo.addEventListener((state) => {
+      if (state.isConnected) {
+        checkIns
+          .syncPending()
+          .then(async (sent) => {
+            if (sent > 0) await refreshReports(branchId); // show the reports that were just sent
+          })
+          .catch(() => {});
+      }
+    });
+    return unsubscribe;
+  }, [checkIns, refreshReports, branchId]);
 
   // useMemo remembers a calculated value and only recalculates it when the list [places, origin] changes.
   const branches: NearbyBranch[] = useMemo(

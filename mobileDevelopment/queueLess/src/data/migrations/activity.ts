@@ -18,3 +18,12 @@ export const ACTIVITY_MIGRATION = `
      wait_min INTEGER NOT NULL, shared INTEGER NOT NULL, created_at INTEGER NOT NULL);
    CREATE TABLE IF NOT EXISTS favourites (
      id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, category TEXT NOT NULL, added_at INTEGER NOT NULL); `;
+
+// Migration 3 (Lab 6, offline sync): a report waits with synced = 0 until Supabase has it, then becomes synced = 1.
+export const SYNC_MIGRATION = `
+   ALTER TABLE queue_reports ADD COLUMN synced INTEGER NOT NULL DEFAULT 0; `;
+
+// Migration 4 (Lab 6, offline sync): Visit History and Favourites also wait with synced = 0 until Supabase has them.
+export const SYNC_ACTIVITY_MIGRATION = `
+   ALTER TABLE visit_log ADD COLUMN synced INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE favourites ADD COLUMN synced INTEGER NOT NULL DEFAULT 0; `;
