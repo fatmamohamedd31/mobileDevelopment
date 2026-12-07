@@ -1,3 +1,6 @@
+/* Visit History screen (my feature).
+   Shows every completed check-in as a list, with category filters and a detail sheet.
+   The data comes from useVisitHistoryViewModel (SQLite table visit_log). */
 import { Ionicons } from '@expo/vector-icons';
 import { memo, useCallback } from 'react';
 import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -6,17 +9,28 @@ import { fmtDate } from '../../../utils/format';
 import type { Visit } from '../../../models/types';
 import { formatPredictionError, predictionError, timeSaved, type VisitFilter } from '../../../utils/visitStats';
 import { useVisitHistoryViewModel } from '../../../viewmodels/useVisitHistoryViewModel';
+import { tapFeedback } from '../../../services/hapticsService';
 
 const FILTERS: VisitFilter[] = ['All', 'Clinic', 'Bank', 'Government'];
 type Filter = VisitFilter;
 const { ink, muted, green } = colors;
 
-const keyOf = (v: Visit) => v.id;
+const keyOf = (v: Visit) => v.id; // FlatList needs a unique key for each row
 const Separator = () => <View style={{ height: 10 }} />;
 
+// memo: a row is only redrawn when its visit changes, which keeps scrolling smooth.
 const VisitRow = memo(function VisitRow({ visit, onPress }: { visit: Visit; onPress: (v: Visit) => void }) {
   return (
-    <Pressable onPress={() => onPress(visit)} style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
+    <Pressable
+      onPress={() => {
+        tapFeedback();
+        onPress(visit);
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={`${visit.branch}, ${visit.service}, waited ${visit.actualWait} minutes`}
+      accessibilityHint="Opens the visit details"
+      style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
+    >
       <Card>
         <View style={s.rowTop}>
           <View style={s.rowMain}>
@@ -36,6 +50,7 @@ const VisitRow = memo(function VisitRow({ visit, onPress }: { visit: Visit; onPr
   );
 });
 
+// The row of category chips (All, Clinic, Bank, Government).
 const Filters = memo(function Filters({ value, onChange }: { value: Filter; onChange: (v: string) => void }) {
   return (
     <View style={s.filters}>
@@ -53,13 +68,14 @@ const DetailLine = ({ label, value }: { label: string; value: string }) => (
   </View>
 );
 
+// Bottom sheet with the full details of one visit. It is hidden while "visit" is null.
 function VisitDetailSheet({ visit, onClose }: { visit: Visit | null; onClose: () => void }) {
   const diff = visit ? predictionError(visit) : 0;
   const saved = visit ? timeSaved(visit) : 0;
 
   return (
     <Modal visible={!!visit} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={s.backdrop} onPress={onClose} />
+      <Pressable style={s.backdrop} onPress={onClose} accessibilityLabel="Close details" accessibilityRole="button" />
       {visit ? (
         <View style={s.sheet}>
           <View style={s.handle} />
@@ -92,9 +108,10 @@ function VisitDetailSheet({ visit, onClose }: { visit: Visit | null; onClose: ()
 }
 
 export default function VisitHistoryScreen() {
-  // back end: completed check-ins are read from the visit log in SQLite; filter and detail logic in the ViewModel
+  // The ViewModel reads the visit log from SQLite and handles the filter and the selected visit.
   const vm = useVisitHistoryViewModel();
 
+  // useCallback keeps the same function between redraws, so the memo rows below do not redraw for nothing.
   const onFilter = useCallback((v: string) => vm.setFilter(v as Filter), [vm.setFilter]);
   const renderItem = useCallback(
     ({ item }: { item: Visit }) => <VisitRow visit={item} onPress={vm.open} />,
@@ -110,6 +127,7 @@ export default function VisitHistoryScreen() {
         </View>
       )}
       {vm.loading && <ActivityIndicator style={{ marginTop: 16 }} color={green} />}
+      {/* FlatList only draws the rows that are on screen, so a long history stays fast */}
       <FlatList
         data={vm.visits}
         keyExtractor={keyOf}

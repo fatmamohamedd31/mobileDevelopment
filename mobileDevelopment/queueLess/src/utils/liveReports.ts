@@ -7,8 +7,8 @@ export const agoLabel = (minutes: number) =>
 export type StoredReport = { id: string; branchId: string; queue: number; waitMin: number; createdAt: number };
 
 /**
-  * "Live from others": no server exists in this phase, so other people's reports are modelled
-  * from the branch's time-of-day profile (deterministic for a given branch and time).
+  * "Live from others": real reports come from Supabase. When there are fewer than five (or the phone is offline),
+  * the list is filled with reports modelled from the branch's time-of-day profile (same result for a given branch and time).
   */
 export function modelledReports(branchId: string, now: Date): QueueReport[] {
    const hour = Math.min(7, Math.max(0, now.getHours() - 9));

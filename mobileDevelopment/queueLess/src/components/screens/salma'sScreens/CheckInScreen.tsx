@@ -1,3 +1,6 @@
+/* Check In screen (my feature).
+   Flow: pick a branch -> check in (only within 200 m) -> wait (timer, videos, report the queue) -> "I've been served".
+   The screen only draws things. All the logic lives in useCheckInViewModel (MVVM). */
 import { Ionicons } from '@expo/vector-icons';
 import React, { memo, useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
@@ -6,25 +9,31 @@ import { mmss } from '../../../utils/format';
 import type { NearbyBranch } from '../../../models/types';
 import { MAX_CHECKIN_DISTANCE_M, WAIT_OPTIONS, waitMinutes } from '../../../utils/checkIn';
 import { useCheckInViewModel, type Videos } from '../../../viewmodels/useCheckInViewModel';
+import { successFeedback, tapFeedback, warningFeedback } from '../../../services/hapticsService';
 import BranchMap from './BranchMap';
-import type { LatLng } from '../../../utils/maps';
+import { formatDistance, type LatLng } from '../../../utils/maps';
 
 const MAX_DISTANCE_M = MAX_CHECKIN_DISTANCE_M; // FR6: check-in only when the user is near the branch (200 m)
 const { ink, muted, green, pale, errorBg, errorText } = colors;
 
-/* Seconds since `startedAt`. Ticks once a second only while a check-in is running. */
+/* Custom hook: counts the seconds since `startedAt`. It ticks once a second only while a check-in is running. */
 function useElapsed(startedAt: number | null) {
+  // useState keeps "now" in memory. Every time I call setNow, React draws the screen again with the new time.
   const [now, setNow] = useState(() => Date.now());
+
+  // useEffect runs code after the screen is drawn. It runs again only when startedAt changes (the [startedAt] list).
   useEffect(() => {
-    if (startedAt === null) return;
+    if (startedAt === null) return; // no check-in running, so no timer needed
     setNow(Date.now());
     const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
+    return () => clearInterval(id); // cleanup: stop the timer when the check-in ends or the screen closes
   }, [startedAt]);
+
   return startedAt === null ? 0 : Math.max(0, Math.floor((now - startedAt) / 1000));
 }
 
 /* ---------- branch picker row ---------- */
+// memo: the row is only redrawn when its own props change, so tapping one branch does not redraw all of them.
 const BranchOption = memo(function BranchOption({
   branch,
   selected,
@@ -33,7 +42,7 @@ const BranchOption = memo(function BranchOption({
 }: {
   branch: NearbyBranch;
   selected: boolean;
-  locked: boolean;
+  locked: boolean; // true after check-in, so the user cannot change branch while waiting
   onPress: (id: string) => void;
 }) {
   const near = branch.distance <= MAX_DISTANCE_M;
@@ -41,7 +50,13 @@ const BranchOption = memo(function BranchOption({
   return (
     <Pressable
       disabled={locked}
-      onPress={() => onPress(branch.id)}
+      onPress={() => {
+        tapFeedback();
+        onPress(branch.id);
+      }}
+      accessibilityRole="radio"
+      accessibilityLabel={`${branch.name}, ${branch.category}, ${branch.distance} metres, ${near ? 'in range' : 'too far'}`}
+      accessibilityState={{ selected, disabled: locked }}
       style={[
         s.option,
         { borderColor: selected ? green : colors.line, backgroundColor: selected ? pale : '#FFFFFF', opacity: locked && !selected ? 0.4 : 1 },
@@ -62,21 +77,30 @@ const BranchOption = memo(function BranchOption({
 });
 
 /* ---------- queue-length stepper ---------- */
-const RoundButton = ({ icon, onPress }: { icon: IconName; onPress: () => void }) => (
-  <Pressable onPress={onPress} style={s.round}>
+const RoundButton = ({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) => (
+  <Pressable
+    onPress={() => {
+      tapFeedback();
+      onPress();
+    }}
+    accessibilityRole="button"
+    accessibilityLabel={label}
+    style={s.round}
+  >
     <Ionicons name={icon} size={22} color="#FFFFFF" />
   </Pressable>
 );
 
+// The - and + buttons that change "how many people are ahead of me".
 const Stepper = memo(function Stepper({ value, onChange }: { value: number; onChange: (delta: number) => void }) {
   return (
     <View style={s.stepper}>
-      <RoundButton icon="remove" onPress={() => onChange(-1)} />
+      <RoundButton icon="remove" label="One person less" onPress={() => onChange(-1)} />
       <View style={{ alignItems: 'center' }}>
         <Text style={s.stepValue}>{value}</Text>
         <Text style={s.small}>people ahead</Text>
       </View>
-      <RoundButton icon="add" onPress={() => onChange(1)} />
+      <RoundButton icon="add" label="One person more" onPress={() => onChange(1)} />
     </View>
   );
 });
@@ -91,6 +115,7 @@ const WaitingVideos = memo(function WaitingVideos({
   onPlay: (id: string) => void;
   onRetry: () => void;
 }) {
+  // One card, four possible states: loading, error, no results, or the list of videos.
   return (
     <Section title="While you wait">
       <Card style={{ gap: 12 }}>
@@ -106,7 +131,7 @@ const WaitingVideos = memo(function WaitingVideos({
         ) : (
           videos.items.map((v) => (
             <Pressable
-              key={v.id}
+              key={v.id} // key helps React know which row is which when the list changes
               onPress={() => onPlay(v.id)}
               accessibilityRole="link"
               accessibilityLabel={`${v.title}, by ${v.channel}`}
@@ -139,14 +164,16 @@ const MapCard = memo(function MapCard({
   branch,
   user,
   walkMinutes,
+  walkMeters,
   distance,
   onOpen,
 }: {
   name: string;
   branch: LatLng;
-  user: LatLng | null;
+  user: LatLng | null; // null when the phone location is not known
   walkMinutes: number | null;
-  distance: number;
+  walkMeters: number | null; // length of the real walking route (can be much longer than the straight line)
+  distance: number; // straight-line distance in metres
   onOpen: () => void;
 }) {
   return (
@@ -155,9 +182,18 @@ const MapCard = memo(function MapCard({
         <BranchMap branch={branch} user={user} name={name} />
       </View>
       {walkMinutes ? (
-        <View accessible accessibilityLabel={`About ${walkMinutes} minutes on foot`} style={s.walkRow}>
-          <Ionicons name="walk-outline" size={18} color={green} />
-          <Text style={s.label}>About {walkMinutes} min walk · {distance >= 1000 ? `${(distance / 1000).toFixed(1)} km` : `${distance} m`} away</Text>
+        <View
+          accessible
+          accessibilityLabel={`About ${walkMinutes} minutes on foot. ${walkMeters ? `${formatDistance(walkMeters)} by the walking route. ` : ''}${formatDistance(distance)} in a straight line.`}
+          style={s.walkBox}
+        >
+          <View style={s.walkRow}>
+            <Ionicons name="walk-outline" size={18} color={green} />
+            <Text style={s.label}>
+              About {walkMinutes} min on foot{walkMeters ? ` · ${formatDistance(walkMeters)} route` : ''}
+            </Text>
+          </View>
+          <Text style={s.small}>{formatDistance(distance)} in a straight line</Text>
         </View>
       ) : null}
       <Button label="Open in Google Maps" variant="outline" icon="navigate-outline" onPress={onOpen} />
@@ -167,11 +203,22 @@ const MapCard = memo(function MapCard({
 
 /* ---------- screen ---------- */
 export default function CheckInScreen() {
-  // back end: GPS distance check (200 m), check-in and reports stored in SQLite, visit logged on finish
+  // The ViewModel gives the screen everything it needs: GPS distance check (200 m), SQLite storage, videos, map.
   const vm = useCheckInViewModel();
   const { branch, phase, queue, waitEst, share, sent } = vm;
   const elapsed = useElapsed(phase === 'waiting' ? vm.startedAt : null);
   const waitedMin = waitMinutes(vm.finalSeconds);
+
+  // Haptics: each effect runs when its value changes, so the phone buzzes once at the right moment.
+  useEffect(() => {
+    if (phase === 'waiting' || phase === 'done') successFeedback(); // checked in, or visit saved
+  }, [phase]);
+  useEffect(() => {
+    if (sent) successFeedback(); // the queue report was submitted
+  }, [sent]);
+  useEffect(() => {
+    if (vm.notice) warningFeedback(); // a warning or error message appeared
+  }, [vm.notice]);
 
   return (
     <View style={s.page}>
@@ -199,17 +246,20 @@ export default function CheckInScreen() {
           </View>
         </Section>
 
+        {/* The map only appears once a branch is selected */}
         {vm.target && branch && (
           <MapCard
             name={branch.name}
             branch={vm.target}
             user={vm.user}
             walkMinutes={vm.walkMinutes}
+            walkMeters={vm.walkMeters}
             distance={branch.distance}
             onOpen={vm.openMaps}
           />
         )}
 
+        {/* Phase 1: not checked in yet */}
         {phase === 'idle' && branch && (
           <View style={{ marginTop: 18, gap: 8 }}>
             <Button
@@ -226,6 +276,7 @@ export default function CheckInScreen() {
           </View>
         )}
 
+        {/* Phase 2: waiting in the queue */}
         {phase === 'waiting' && (
           <>
             <Card style={s.timerCard}>
@@ -256,7 +307,11 @@ export default function CheckInScreen() {
                   </View>
                   <Switch
                     value={share}
-                    onValueChange={vm.setShare}
+                    onValueChange={(on) => {
+                      tapFeedback();
+                      vm.setShare(on);
+                    }}
+                    accessibilityLabel="Share live with others"
                     trackColor={{ false: '#E5E4DC', true: green }}
                     thumbColor="#FFFFFF"
                   />
@@ -276,6 +331,7 @@ export default function CheckInScreen() {
           </>
         )}
 
+        {/* Phase 3: finished, the visit is now saved in the history */}
         {phase === 'done' && (
           <Card style={{ marginTop: 18, alignItems: 'center', gap: 8 }}>
             <Ionicons name="checkmark-circle" size={48} color={green} />
@@ -318,6 +374,7 @@ export default function CheckInScreen() {
   );
 }
 
+// StyleSheet.create keeps all styles in one place (the same way the team writes theirs).
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.page },
   content: { paddingHorizontal: 22, paddingBottom: 28 },
@@ -341,6 +398,7 @@ const s = StyleSheet.create({
   doneTitle: { color: ink, fontSize: 17, fontWeight: '700' },
   reportRow: { flexDirection: 'row', alignItems: 'center' },
   mapBox: { height: 190, overflow: 'hidden', borderRadius: 17, borderWidth: 1, borderColor: colors.line },
+  walkBox: { gap: 2 },
   walkRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   videoRow: { flexDirection: 'row', alignItems: 'center', minHeight: 56 },
   thumb: { height: 56, width: 96, borderRadius: 10, backgroundColor: pale },

@@ -4,6 +4,10 @@ export type LatLng = { latitude: number; longitude: number };
 /** Branch names from Google can come back in Arabic; the app is English-only, so such places are hidden. */
 export const hasArabic = (text: string): boolean => /[؀-ۿݐ-ݿ]/.test(text);
 
+/** 850 -> "850 m", 1100 -> "1.1 km". Used for both the straight-line and the walking-route distance. */
+export const formatDistance = (meters: number): string =>
+  meters >= 1000 ? `${(meters / 1000).toFixed(1)} km` : `${Math.round(meters)} m`;
+
 /** Google Maps universal link: opens the Google Maps app (or the website) with walking directions. */
 export const directionsUrl = (to: LatLng): string =>
   `https://www.google.com/maps/dir/?api=1&destination=${to.latitude},${to.longitude}&travelmode=walking`;
